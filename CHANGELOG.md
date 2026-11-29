@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- **voice:** in a call, the bot plays a short soft tone as soon as the person stops speaking
+  (the question is taken), and after its "one moment" a quieter tick every 2.5 seconds until the
+  answer comes (`CALL_PULSE_SECONDS`; `CALL_CUES=0` turns them off). The log names, per
+  question, how long writing it down, answering and the first word took.
+
+### Changed
+
+- **voice:** the bot speaks an answer sentence by sentence, the first heard while the rest is
+  made; speaking over it stops the rest. Its "one moment" comes three seconds after the person
+  stopped speaking, counting the time Whisper takes, not only the AI's.
+
 ## 1.0.0 - 2026-11-29
 
 ### Removed

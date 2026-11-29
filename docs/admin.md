@@ -211,8 +211,16 @@ A person alone with the bot in a conversation (where it answers every message) c
 - **Answering:** each utterance is asked through the OCS API as the person, in the scenario
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
-  other questions. After three seconds without an answer it says "one moment". Piper speaks
-  the answer (the call's voice: the language Whisper heard).
+  other questions. Piper speaks the answer (the call's voice: the language Whisper heard),
+  sentence by sentence: the first is heard while the rest is still being made, and speaking
+  over it stops the rest.
+- **While it works:** a short soft tone (two rising notes) as soon as the person stops
+  speaking, before Whisper writes it down: the question is taken. Without an answer three
+  seconds after they stopped (`CALL_THINKING_SECONDS` of the External App) it says "one
+  moment", then plays a quieter single tick every 2.5 seconds (`CALL_PULSE_SECONDS`) until
+  the answer comes, so that a long answer never sounds like a dropped call. `CALL_CUES=0`
+  turns the tones off (the "one moment" stays). The log names, per question, the seconds it
+  took to write it down, to answer it and to say its first word (no text).
 - **Ending:** it leaves when the call ends, when nobody else is in it for 20 seconds, or after
   `CALL_MAX_MINUTES` (30) of the External App, saying so. `CALL_MAX_ACTIVE` (2) calls at once;
   more ring unanswered. `WHISPER_THREADS` (2) CPU threads for Whisper.

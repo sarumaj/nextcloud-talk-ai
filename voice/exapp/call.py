@@ -52,8 +52,12 @@ MAX_MINUTES = float(os.environ.get("CALL_MAX_MINUTES", "30"))
 MAX_ACTIVE = int(os.environ.get("CALL_MAX_ACTIVE", "2"))
 # Seconds the bot waits in a call nobody (else) is in, at the start and after the last left.
 ALONE_SECONDS = float(os.environ.get("CALL_ALONE_SECONDS", "20"))
-# Seconds of an answer the bot waits for before it says it is thinking.
+# Seconds after the person stopped speaking before the bot says it is thinking.
 THINKING_SECONDS = float(os.environ.get("CALL_THINKING_SECONDS", "3"))
+# Seconds between the soft ticks while the answer is still coming, after "one moment".
+PULSE_SECONDS = float(os.environ.get("CALL_PULSE_SECONDS", "2.5"))
+# Whether the bot plays its tones: one when it has heard a question, ticks while it waits.
+CUES = os.environ.get("CALL_CUES", "1").lower() not in ("0", "false", "no", "off")
 ANSWER_TIMEOUT = float(os.environ.get("CALL_ANSWER_TIMEOUT", "180"))
 
 LANGUAGES = ("de", "pl", "en")
@@ -205,19 +209,27 @@ class Segmenter:
 
 
 class Speech:
-    """What the bot says, as 48 kHz mono 16-bit PCM, handed out in 20 ms frames."""
+    """What the bot says, as 48 kHz mono 16-bit PCM, handed out in 20 ms frames. Each clear
+    (the person speaking over it) starts a new generation: what was made for an older one,
+    the rest of an answer spoken sentence by sentence, is no longer said."""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.pcm = bytearray()
+        self.generation = 0
 
-    def say(self, pcm):
+    def say(self, pcm, generation=None):
+        """Queues the PCM; not when it was made for an earlier generation. Whether it was."""
         with self.lock:
+            if generation is not None and generation != self.generation:
+                return False
             self.pcm += pcm
+            return True
 
     def clear(self):
         with self.lock:
             self.pcm.clear()
+            self.generation += 1
 
     def speaking(self):
         with self.lock:
@@ -230,6 +242,45 @@ class Speech:
             chunk = bytes(self.pcm[:size])
             del self.pcm[:size]
         return chunk + b"\x00" * (size - len(chunk))
+
+
+def tone(notes, volume):
+    """A soft tone as 48 kHz mono PCM: notes of (frequency in Hz, milliseconds) one after the
+    other, each faded in and out (no click), at a volume of 0 to 1 (full scale)."""
+    import numpy as np  # pylint: disable=import-outside-toplevel
+
+    parts = []
+    for frequency, ms in notes:
+        count = SAMPLE_RATE * ms // 1000
+        t = np.arange(count) / SAMPLE_RATE
+        fade = min(count // 2, SAMPLE_RATE * 15 // 1000)
+        envelope = np.ones(count)
+        ramp = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, fade))
+        envelope[:fade], envelope[count - fade:] = ramp, ramp[::-1]
+        parts.append(np.sin(2 * np.pi * frequency * t) * envelope)
+    return (np.concatenate(parts) * volume * 32767).astype(np.int16).tobytes()
+
+
+def cues():
+    """The bot's tones: "heard" (two rising notes, the question is taken) and "waiting" (one
+    low, quieter note, the answer is still coming). Quieter than speech, short."""
+    return {"heard": tone([(660, 70), (880, 90)], 0.12), "waiting": tone([(440, 120)], 0.06)}
+
+
+def sentences(text):
+    """An answer cut into what is spoken in one go: its first sentence alone (heard as soon
+    as it is made), the rest in parts of at least 80 characters."""
+    found = [part.strip() for part in re.split(r"(?<=[.!?…])\s+", text) if part.strip()]
+    if not found:
+        return []
+    parts = [found[0]]
+    current = ""
+    for sentence in found[1:]:
+        current = (current + " " + sentence).strip()
+        if len(current) >= 80:
+            parts.append(current)
+            current = ""
+    return parts + ([current] if current else [])
 
 
 def speech_track(speech):
@@ -337,6 +388,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         self.stopped = asyncio.Event()
         self.seen_anyone = False
         self.alone_since = time.monotonic()
+        self.cues = cues() if CUES else {}
         self.log = lambda message: print("call %s: %s" % (token[:6], message), flush=True)
 
     # The connection.
@@ -478,43 +530,82 @@ class Call:  # pylint: disable=too-many-instance-attributes
             if began and self.speech.speaking():
                 self.speech.clear()
             for utterance in ended:
-                await self.utterances.put(utterance)
+                await self.utterances.put((utterance, time.monotonic()))
+                self.cue("heard")
 
     # Talking.
 
     async def say(self, text, language):
+        """Says the text, sentence by sentence: the first is heard while the rest is made.
+        When the person speaks over it, the rest is not said. When the first was heard
+        (seconds since the monotonic clock's start), or None."""
         loop = asyncio.get_running_loop()
-        pcm = await loop.run_in_executor(None, self.speak, text, language)
-        self.speech.say(pcm)
+        generation = self.speech.generation
+        first = None
+        for part in sentences(text):
+            pcm = await loop.run_in_executor(None, self.speak, part, language)
+            if not self.speech.say(pcm, generation):
+                break
+            first = time.monotonic() if first is None else first
+        return first
+
+    def cue(self, name):
+        """Plays a tone, unless the bot is speaking (or the tones are off)."""
+        if name in self.cues and not self.speech.speaking():
+            self.speech.say(self.cues[name])
 
     async def think(self):
         """Each utterance written down, asked and answered, one after the other; what was said
-        meanwhile goes with the next question."""
-        loop = asyncio.get_running_loop()
+        meanwhile goes with the next question. While the answer comes: "one moment" from
+        THINKING_SECONDS after the person stopped, then a soft tick every PULSE_SECONDS."""
         while True:
-            utterance = await self.utterances.get()
-            text, language = await loop.run_in_executor(None, self.transcribe, utterance, self.language)
-            while not self.utterances.empty():
-                more, _ = await loop.run_in_executor(None, self.transcribe, self.utterances.get_nowait(), self.language)
-                text = (text + " " + more).strip()
-            if invented(text):
-                continue
-            language = language if language in LANGUAGES else self.language
-            self.language = language
-            self.log("heard %d characters (%s)" % (len(text), language))
-            asked = asyncio.ensure_future(loop.run_in_executor(None, self.ask, text))
-            done, _ = await asyncio.wait({asked}, timeout=THINKING_SECONDS)
-            if not done:
-                await self.say(saying("thinking", language), language)
-            try:
-                answer = spoken(await asked)
-            except AskError as e:
-                answer = saying(e.key, language)
-            except Exception as e:  # pylint: disable=broad-except
-                self.log("no answer: %s: %s" % (type(e).__name__, e))
-                answer = saying("failed", language)
+            utterance, ended = await self.utterances.get()
+            work = asyncio.ensure_future(self.answer(utterance, ended))
+            await self.wait_for(work, ended)
+            answer, language, timings = await work
             if answer:
-                await self.say(answer, language)
+                first = await self.say(answer, language)
+                if timings and first is not None:
+                    self.log(timings + ", first word after %.1f s" % (first - ended))
+
+    async def wait_for(self, work, ended):
+        """Until the work is done: "one moment" once it takes THINKING_SECONDS since the
+        person stopped, then the waiting tone every PULSE_SECONDS."""
+        said = False
+        while True:
+            timeout = max(0.0, ended + THINKING_SECONDS - time.monotonic()) if not said else PULSE_SECONDS
+            done, _ = await asyncio.wait({work}, timeout=timeout)
+            if done:
+                return
+            if not said:
+                await self.say(saying("thinking", self.language), self.language)
+                said = True
+            else:
+                self.cue("waiting")
+
+    async def answer(self, utterance, ended):
+        """(the answer as spoken, its language, the timings for the log) of an utterance and
+        of those that came meanwhile; no answer for Whisper's inventions."""
+        loop = asyncio.get_running_loop()
+        text, language = await loop.run_in_executor(None, self.transcribe, utterance, self.language)
+        while not self.utterances.empty():
+            more, _ = await loop.run_in_executor(None, self.transcribe, self.utterances.get_nowait()[0], self.language)
+            text = (text + " " + more).strip()
+        written = time.monotonic()
+        if invented(text):
+            return "", self.language, ""
+        language = language if language in LANGUAGES else self.language
+        self.language = language
+        self.log("heard %d characters (%s)" % (len(text), language))
+        try:
+            answer = spoken(await loop.run_in_executor(None, self.ask, text))
+        except AskError as e:
+            answer = saying(e.key, language)
+        except Exception as e:  # pylint: disable=broad-except
+            self.log("no answer: %s: %s" % (type(e).__name__, e))
+            answer = saying("failed", language)
+        timings = "written down in %.1f s, answered in %.1f s" % (written - ended, time.monotonic() - written)
+        return answer, language, timings
 
     # The signaling server's messages.
 
