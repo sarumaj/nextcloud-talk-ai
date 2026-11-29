@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-11-29
+
 ### Added
 
 - **voice:** in a call, the bot plays a short soft tone as soon as the person stops speaking
