@@ -22,7 +22,6 @@ class Admin {
 		'openai' => ['OpenAI-compatible (OpenAI, OpenRouter, Mistral, Ollama …)', 'api', ['key', 'model', 'baseUrl', 'headers', 'provider', 'timeout', 'maxImages', 'expires'],
 			['tools', 'images', 'structured', 'streaming', 'search', 'documents']],
 		'claude-cli' => ['Claude Code on the server (subscription)', 'cli', ['binary', 'home', 'model', 'timeout', 'php', 'path', 'maxBudgetUsd', 'expires'], ['mcp', 'search', 'streaming']],
-		'gemini-cli' => ['Gemini CLI on the server (subscription)', 'cli', ['binary', 'home', 'model', 'timeout', 'path', 'expires'], []],
 		'taskprocessing' => ['Nextcloud\'s AI (TaskProcessing providers)', 'nextcloud', ['taskType', 'timeout'], []],
 	];
 	/** The scenarios the app registers, for their overrides: name => label. */

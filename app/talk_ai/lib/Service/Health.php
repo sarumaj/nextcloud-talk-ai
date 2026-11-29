@@ -8,7 +8,6 @@ namespace OCA\TalkAi\Service;
 
 use OCA\TalkAi\Ai\Admin;
 use OCA\TalkAi\Ai\Engine\ClaudeCli;
-use OCA\TalkAi\Ai\Engine\GeminiCli;
 use OCA\TalkAi\Ai\Engines;
 use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\AppInfo\Application;
@@ -104,7 +103,7 @@ class Health {
 		foreach (array_values(array_unique([$this->engines->chosen(), ...$this->engines->fallback()])) as $i => $name) {
 			$engine = Engines::bare($this->engines->get($name));
 			$status = $engine->status();
-			$missing = $engine instanceof ClaudeCli || $engine instanceof GeminiCli ? $engine->missingFlags() : [];
+			$missing = $engine instanceof ClaudeCli ? $engine->missingFlags() : [];
 			$out[] = self::item(($i === 0 ? 'Engine ' : 'Fallback ') . $name, $i === 0 ? $status->ready : ($status->ready ? true : null),
 				($status->ready ? 'ready, ' . $status->model : 'not ready (' . $status->reason . ')') . ($missing !== [] ? '; the CLI lacks ' . implode(' ', $missing) : '')
 				. ($engine instanceof ClaudeCli && $status->ready ? '; tools ' . ($engine->mcpOn() ? 'by MCP' : 'as text') : ''),

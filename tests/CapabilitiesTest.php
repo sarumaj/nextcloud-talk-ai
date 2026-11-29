@@ -28,7 +28,7 @@ class CapabilitiesTest extends TestCase {
 
 	public function testAnotherEngineIsCheckedAnew(): void {
 		$now = 1_000_000;
-		$this->assertFalse(Capabilities::fresh($this->known(true, $now), 'gemini-cli|google|m2', $now));
+		$this->assertFalse(Capabilities::fresh($this->known(true, $now), 'openai|openai|m2', $now));
 		$this->assertFalse(Capabilities::fresh(['engine' => 'claude-cli|anthropic|m1', 'checked' => $now], 'claude-cli|anthropic|m1', $now));
 	}
 }

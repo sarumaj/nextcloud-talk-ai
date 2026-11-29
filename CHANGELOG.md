@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Removed
+
+- **engines:** Gemini CLI (`gemini-cli`) is no longer an engine. Google stopped serving it to
+  personal subscriptions on 2026-06-18, and its successor, Antigravity CLI, keeps its sign-in in a
+  desktop keyring and forbids driving it from other software. Gemini answers through the engine
+  `gemini` with an API key. A server that had chosen `gemini-cli` says it is not set up until
+  another engine is chosen; it drops out of a fallback chain by itself.
+
 ## 0.19.0 - 2026-11-28
 
 ### Added
