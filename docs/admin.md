@@ -45,7 +45,6 @@ Talk (AI connection), or with `occ talk_ai:engine`:
 | `gemini`         | Gemini by API key                                                    | a key from aistudio.google.com                                                                |
 | `openai`         | OpenAI, OpenRouter, DeepSeek, Mistral, Groq, Ollama, vLLM, LM Studio | a base URL; a key where the server needs one                                                  |
 | `claude-cli`     | Claude with a subscription (Claude Code on the server)               | the `claude` binary, a directory with its login for the web server's user, PHP's command line |
-| `gemini-cli`     | Gemini with a Google account (Gemini CLI on the server)              | the `gemini` binary and a directory with its login; no images, no search                      |
 | `taskprocessing` | whatever AI Nextcloud has (another app's provider)                   | a TaskProcessing provider for chat                                                            |
 
 Keys are encrypted in the database and never shown again; the page and `--show` say only
@@ -72,13 +71,18 @@ set to a directory of its own (`sudo -u www-data HOME=/var/lib/talk-ai/claude cl
 then `/login`), and give that directory as `--home`. The app runs it with that `HOME` and
 nothing else of the server's environment, without its own tools, and gives it the bot's
 tools through a small MCP server over a private socket; `occ talk_ai:check` names any flag
-the installed version lacks. Gemini CLI the same way (`--home`, its login inside).
+the installed version lacks.
+
+Gemini CLI is no longer an engine: Google stopped serving it to personal subscriptions
+on 2026-06-18, and its successor, Antigravity CLI, keeps its sign-in in a desktop keyring and
+forbids driving it from other software. Gemini answers through the engine `gemini` with an API
+key. A server that had chosen `gemini-cli` says it is not set up until another engine is chosen;
+it drops out of a fallback chain by itself.
 
 In a sandbox around the CLI (Landlock, a container) that lets it start no other program, its
 tools cannot reach the app's MCP server (PHP): switch MCP off (`--off mcp`). Tools then go as
 text, a process per step, with the earlier steps as separate blocks so the provider's prompt
-cache serves them. Gemini CLI reads its no-tools policy from the app
-(`lib/Ai/Engine/policy/no-tools.toml`): a sandbox has to let it read that folder.
+cache serves them.
 
 Limits (Administration, AI limits and access): questions per person and minute (10), questions
 at once on the server (4; more wait a minute, then get "busy"), tool calls per answer (20;
@@ -99,15 +103,16 @@ Until 0.11 the app answered through the app AI-Hub; from 0.12 it connects itself
 no longer used (it can be removed if no other app needs it). After the update the bot says it
 is not set up until an engine is chosen. Copy from AI-Hub's settings:
 
-| AI-Hub                                             | AI in Talk                                                    |
-| -------------------------------------------------- | ------------------------------------------------------------- |
-| Provider Claude, API                               | engine `anthropic`                                            |
-| Provider Gemini, API                               | engine `gemini`                                               |
-| Provider OpenAI-compatible (its URL)               | engine `openai`, the same base URL                            |
-| Claude or Gemini, command line (its path and home) | engine `claude-cli` or `gemini-cli`, the same binary and home |
-| The model, per provider or for the app             | the engine's model                                            |
-| The additional prompt for the app                  | scenario *Answers in Talk*, extra prompt                      |
-| The allowed users                                  | access by groups (a group of those people)                    |
+| AI-Hub                                   | AI in Talk                                                |
+| ---------------------------------------- | --------------------------------------------------------- |
+| Provider Claude, API                     | engine `anthropic`                                        |
+| Provider Gemini, API                     | engine `gemini`                                           |
+| Provider OpenAI-compatible (its URL)     | engine `openai`, the same base URL                        |
+| Claude, command line (its path and home) | engine `claude-cli`, the same binary and home             |
+| Gemini, command line                     | engine `gemini` with an API key (Gemini CLI is no engine) |
+| The model, per provider or for the app   | the engine's model                                        |
+| The additional prompt for the app        | scenario *Answers in Talk*, extra prompt                  |
+| The allowed users                        | access by groups (a group of those people)                |
 
 API keys have to be entered again (AI-Hub keeps them encrypted for itself): on the page, or
 `printf '%s' "$KEY" | occ talk_ai:engine anthropic --key-stdin --use`. Conversations remembered

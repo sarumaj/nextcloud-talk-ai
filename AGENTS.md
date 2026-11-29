@@ -1,8 +1,8 @@
 # AI in Talk
 
 The Nextcloud app `talk_ai`: a bot for Nextcloud Talk that answers with the AI the
-administrator chooses (an API key, an OpenAI-compatible server, Claude Code or Gemini CLI on the
-server, or Nextcloud's own AI). It reads shared files, writes documents into the chat (built in
+administrator chooses (an API key, an OpenAI-compatible server, Claude Code on the server, or
+Nextcloud's own AI). It reads shared files, writes documents into the chat (built in
 PHP, or with code in an optional sandbox), does maths and cites sources, always with the asking
 person's rights.
 

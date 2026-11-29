@@ -46,11 +46,6 @@
       <code><![CDATA[array_values]]></code>
     </RedundantFunctionCall>
   </file>
-  <file src="app/talk_ai/lib/Ai/Engine/GeminiCli.php">
-    <InvalidOperand>
-      <code><![CDATA[microtime(true) + max(1, (int)($this->settings['timeout'] ?? 600))]]></code>
-    </InvalidOperand>
-  </file>
   <file src="app/talk_ai/lib/Ai/Engine/OpenAiCompatible.php">
     <InvalidOperand>
       <code><![CDATA[$i]]></code>
@@ -77,8 +72,6 @@
     <TypeDoesNotContainType>
       <code><![CDATA['claude-cli']]></code>
       <code><![CDATA['claude-cli']]></code>
-      <code><![CDATA['gemini-cli']]></code>
-      <code><![CDATA['gemini-cli']]></code>
       <code><![CDATA['taskprocessing']]></code>
       <code><![CDATA['taskprocessing']]></code>
     </TypeDoesNotContainType>

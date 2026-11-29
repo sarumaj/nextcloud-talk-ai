@@ -39,7 +39,7 @@ class Engines {
 	}
 
 	/** Every engine there is, in the order the settings page lists them. */
-	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'gemini-cli', 'taskprocessing'];
+	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'taskprocessing'];
 
 	/** The name of the engine questions go to. */
 	public function chosen(): string {
@@ -119,7 +119,6 @@ class Engines {
 		}
 		return match ($name) {
 			'claude-cli' => new Engine\ClaudeCli($settings),
-			'gemini-cli' => new Engine\GeminiCli($settings),
 			'taskprocessing' => new Engine\TaskProcessing($this->taskProcessing ??= Server::get(\OCP\TaskProcessing\IManager::class), $settings),
 			default => new Missing(Errors::NOT_READY, $name),
 		};

@@ -4,7 +4,7 @@
     <id>talk_ai</id>
     <name>AI in Talk</name>
     <summary>An AI assistant in Talk for work and school: reads files, writes documents and flash cards, does maths, cites sources</summary>
-    <description><![CDATA[A bot for Nextcloud Talk that answers with the AI you choose: Claude or Gemini by API key, any OpenAI-compatible server (OpenAI, OpenRouter, Mistral, Ollama, …), Claude Code or Gemini CLI on the server for a subscription, or Nextcloud's own AI providers. It is named after the AI that answers (Claude, Gemini, …).
+    <description><![CDATA[A bot for Nextcloud Talk that answers with the AI you choose: Claude or Gemini by API key, any OpenAI-compatible server (OpenAI, OpenRouter, Mistral, Ollama, …), Claude Code on the server for a subscription, or Nextcloud's own AI providers. It is named after the AI that answers (Claude, Gemini, …).
 
 - **Its own AI connection**: native tool calls, images and PDFs, web search, prompt caching, a fallback chain, limits per person and server, the use per day; keys encrypted. It can also serve Nextcloud's Assistant, and other clients through an OCS API
 

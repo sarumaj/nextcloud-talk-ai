@@ -137,8 +137,6 @@ settings it reads.
   meanwhile, and goes on with the next question of a document job. Calls are paired by the
   tool_use id Claude Code sends in `_meta`. With MCP off, each turn is a process of its own
   and tools go by `TextProtocol`.
-- `Engine/GeminiCli.php`: Gemini CLI, one run per turn with the prompt on stdin, its own
-  tools denied by an admin policy, tools by `TextProtocol`; no images, no search.
 - `Engine/CliProcess.php`: the command line tools' processes: an argv array, never a shell.
 - `Engine/TaskProcessing.php`: whatever provider Nextcloud has for chat with tools (else
   chat, else plain text with `TextProtocol`), through `IManager`; never our own provider.
