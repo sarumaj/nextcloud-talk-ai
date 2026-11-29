@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.0 - 2026-11-29
+
 ### Removed
 
 - **engines:** Gemini CLI (`gemini-cli`) is no longer an engine. Google stopped serving it to
