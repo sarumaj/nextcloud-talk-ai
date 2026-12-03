@@ -6,9 +6,9 @@ jobs:
   php:
     image_from: {file: .forgejo/workflows/ci.yml, job: standards}
     prepare: |
-      apk add -q bash git unzip libzip bzip2 python3
-      apk add -q --virtual .build $PHPIZE_DEPS libzip-dev bzip2-dev
-      docker-php-ext-install -j"$(nproc)" zip bz2 > /dev/null
+      apk add -q bash git unzip libzip bzip2 oniguruma python3
+      apk add -q --virtual .build $PHPIZE_DEPS libzip-dev bzip2-dev oniguruma-dev
+      docker-php-ext-install -j"$(nproc)" zip bz2 mbstring > /dev/null
       apk del -q .build
       wget -q -O /tmp/composer-setup.php https://getcomposer.org/installer
       [ "$(wget -q -O - https://composer.github.io/installer.sig)" = \
@@ -26,8 +26,10 @@ jobs:
           - composer.lock "nextcloud/coding-standard"
           - composer.lock "kubawerlos/php-cs-fixer-custom-fixers"
       # Psalm's baseline as a new Psalm records its findings (Psalm exits 2 while the
-      # baseline holds findings; the check of ci.yml tells).
-      - run: vendor/bin/psalm --threads=1 --no-cache --no-progress --set-baseline=psalm-baseline.xml > /dev/null || true
+      # baseline holds findings; the check of ci.yml tells). Any other failure, a crash, fails
+      # the build: taken for "up to date" (2026-12-02, Psalm 7.24 without mbstring), it left
+      # the old baseline on the branch.
+      - run: vendor/bin/psalm --threads=1 --no-cache --no-progress --set-baseline=psalm-baseline.xml > /dev/null || [ $? -eq 2 ]
         paths: psalm-baseline.xml
         message: "chore(psalm): the baseline as the new Psalm records it"
         when: [composer.lock "vimeo/psalm"]

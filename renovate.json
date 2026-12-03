@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>dawid/renovate-config"]
+  "extends": ["local>dawid/renovate-config"],
+  "packageRules": [
+    {
+      "description": "The voice app's Python stays where every binary package it pins has wheels (a slim image builds none): webrtcvad-wheels 2.0.14 has them up to 3.13, onnxruntime (for piper-tts) up to 3.14. Python 3.15 failed the build (2026-12-02, no onnxruntime). Raise the limit with those packages",
+      "matchFileNames": ["voice/exapp/Dockerfile"],
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.14"
+    }
+  ]
 }
