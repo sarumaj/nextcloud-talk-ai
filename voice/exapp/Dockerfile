@@ -13,8 +13,10 @@ ARG FRP_VERSION=0.61.1
 ARG PIPER_VERSION=1.8.0
 # renovate: datasource=pypi depName=lameenc
 ARG LAMEENC_VERSION=1.9.0
+# 1.14 lost the call's audio once pip brought cryptography 51 (2026-12-02): the caller heard
+# nothing (tests/voice/call_e2e.py); 1.17 plays it with cryptography 51.
 # renovate: datasource=pypi depName=aiortc
-ARG AIORTC_VERSION=1.14.0
+ARG AIORTC_VERSION=1.17.2
 # renovate: datasource=pypi depName=websockets
 ARG WEBSOCKETS_VERSION=15.0.1
 # renovate: datasource=pypi depName=webrtcvad-wheels
