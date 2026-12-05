@@ -7,7 +7,7 @@
 # The voices and Whisper's model are baked in, pinned to a commit of rhasspy/piper-voices
 # and Systran/faster-whisper-small and checked by their sha256: the container downloads
 # nothing.
-FROM python:3.12-slim-bookworm
+FROM python:3.13-slim-bookworm
 ARG FRP_VERSION=0.61.1
 # renovate: datasource=pypi depName=piper-tts
 ARG PIPER_VERSION=1.8.0

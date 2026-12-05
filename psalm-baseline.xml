@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="7.3.0@6480ee65f252d9829b0c5a49d44c1fa263babfa2">
+<files psalm-version="7.24.1@a269933bc8bcd14d304a23c7ecb4a32efe8989c5">
   <file src="app/talk_ai/lib/Ai/Admin.php">
     <InvalidOperand>
       <code><![CDATA[(microtime(true) - $started) * 1000]]></code>
     </InvalidOperand>
+  </file>
+  <file src="app/talk_ai/lib/Ai/Bridge/mcp.php">
+    <TaintedFile>
+      <code><![CDATA[file_get_contents((string)getenv('TALKAI_BRIDGE_TOOLS'))]]></code>
+    </TaintedFile>
+    <TaintedSSRF>
+      <code><![CDATA[file_get_contents((string)getenv('TALKAI_BRIDGE_TOOLS'))]]></code>
+      <code><![CDATA[stream_socket_client('unix://' . $socket, $errno, $errstr, 10)]]></code>
+    </TaintedSSRF>
   </file>
   <file src="app/talk_ai/lib/Ai/Conversations.php">
     <MissingDependency>
@@ -54,9 +63,6 @@
     <RedundantFunctionCall>
       <code><![CDATA[array_values]]></code>
     </RedundantFunctionCall>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$failed !== '']]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="app/talk_ai/lib/Ai/Engine/TaskProcessing.php">
     <InvalidOperand>
@@ -95,14 +101,6 @@
       <code><![CDATA[5 * 2 ** $attempt]]></code>
       <code><![CDATA[5 * 2 ** $attempt]]></code>
     </InvalidOperand>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$seen[$key] > self::REPEATS + 1]]></code>
-    </TypeDoesNotContainType>
-  </file>
-  <file src="app/talk_ai/lib/Ai/Request.php">
-    <RedundantFunctionCall>
-      <code><![CDATA[array_values]]></code>
-    </RedundantFunctionCall>
   </file>
   <file src="app/talk_ai/lib/BackgroundJob/CleanTraces.php">
     <MissingDependency>
@@ -154,9 +152,6 @@
     </RedundantCast>
   </file>
   <file src="app/talk_ai/lib/Document/Analysis.php">
-    <InvalidArgument>
-      <code><![CDATA[[self::class, 'show']]]></code>
-    </InvalidArgument>
     <InvalidOperand>
       <code><![CDATA[$area += abs($piece)]]></code>
       <code><![CDATA[$i * $step]]></code>
@@ -180,12 +175,6 @@
       <code><![CDATA[$n / $total * 100]]></code>
       <code><![CDATA[round($gc / strlen($s) * 100, 1)]]></code>
     </InvalidOperand>
-    <NoValue>
-      <code><![CDATA[$sex]]></code>
-    </NoValue>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$sex !== []]]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="app/talk_ai/lib/Document/Calculator.php">
     <InvalidOperand>
@@ -424,9 +413,6 @@
     <NamedArgumentNotAllowed>
       <code><![CDATA[array_map(fn ($s) => array_map('floatval', (array)($s['values'] ?? [])), $series)]]></code>
     </NamedArgumentNotAllowed>
-    <NoValue>
-      <code><![CDATA[$i]]></code>
-    </NoValue>
   </file>
   <file src="app/talk_ai/lib/Document/Chemistry.php">
     <InvalidOperand>
@@ -435,9 +421,6 @@
       <code><![CDATA[self::ELEMENTS[$e][2] * $n]]></code>
       <code><![CDATA[self::ELEMENTS[$e][2] * $n]]></code>
     </InvalidOperand>
-    <InvalidScalarArgument>
-      <code><![CDATA[abs($x)]]></code>
-    </InvalidScalarArgument>
   </file>
   <file src="app/talk_ai/lib/Document/Colors.php">
     <InvalidOperand>
@@ -585,10 +568,6 @@
     </InvalidOperand>
   </file>
   <file src="app/talk_ai/lib/Document/LinearAlgebra.php">
-    <InvalidArgument>
-      <code><![CDATA[[self::class, 'approx']]]></code>
-      <code><![CDATA[[self::class, 'float']]]></code>
-    </InvalidArgument>
     <InvalidOperand>
       <code><![CDATA[$c - $dot($n, $p)]]></code>
       <code><![CDATA[$c2 / $norm($n2) * ($dot($n1, $n2) < 0 ? -1 : 1)]]></code>
@@ -604,11 +583,6 @@
       <code><![CDATA[abs($dot($w, $n)) / $norm($n)]]></code>
       <code><![CDATA[abs($nd) / ($norm($n) * $norm($d))]]></code>
     </InvalidOperand>
-  </file>
-  <file src="app/talk_ai/lib/Document/Math.php">
-    <InvalidArrayOffset>
-      <code><![CDATA[['3' => '∛', '4' => '∜'][$index]]]></code>
-    </InvalidArrayOffset>
   </file>
   <file src="app/talk_ai/lib/Document/Measurement.php">
     <InvalidOperand>
@@ -628,9 +602,6 @@
     </InvalidOperand>
   </file>
   <file src="app/talk_ai/lib/Document/Music.php">
-    <InvalidArrayOffset>
-      <code><![CDATA[self::ORDER[$letterIndex % 7]]]></code>
-    </InvalidArrayOffset>
     <InvalidOperand>
       <code><![CDATA[$a4]]></code>
       <code><![CDATA[$a4 * 2 ** (($midi - 69) / 12)]]></code>
@@ -787,7 +758,6 @@
     </NoValue>
     <TypeDoesNotContainType>
       <code><![CDATA[$cover === false]]></code>
-      <code><![CDATA[$cover === null || $cover === [] || $cover === false]]></code>
       <code><![CDATA[$paragraph !== []]]></code>
     </TypeDoesNotContainType>
   </file>
@@ -998,6 +968,11 @@
       <code><![CDATA[M_PI / 180]]></code>
     </InvalidOperand>
   </file>
+  <file src="app/talk_ai/lib/Listener/BotEnabledListener.php">
+    <UndefinedMethod>
+      <code><![CDATA[getRoom]]></code>
+    </UndefinedMethod>
+  </file>
   <file src="app/talk_ai/lib/Listener/BotInvokeListener.php">
     <InvalidReturnStatement>
       <code><![CDATA[preg_replace_callback('/\{([^}]+)\}/', static function (array $m) use ($parameters): string {
@@ -1005,6 +980,14 @@
 			return is_array($parameter) && is_string($parameter['name'] ?? null) ? '@' . $parameter['name'] : $m[0];
 		}, $decoded['message']) ?? $decoded['message']]]></code>
     </InvalidReturnStatement>
+    <UndefinedMethod>
+      <code><![CDATA[getMessage]]></code>
+    </UndefinedMethod>
+  </file>
+  <file src="app/talk_ai/lib/Migration/Version001100Date20261028.php">
+    <UndefinedDocblockClass>
+      <code><![CDATA[$schema->dropTable($table)]]></code>
+    </UndefinedDocblockClass>
   </file>
   <file src="app/talk_ai/lib/Service/Actions.php">
     <MissingDependency>
@@ -1104,12 +1087,6 @@
       <code><![CDATA[$out[$row['status']]]]></code>
       <code><![CDATA[$out['tokens'] += (int)$row['tokens']]]></code>
     </InvalidOperand>
-    <InvalidReturnStatement>
-      <code><![CDATA[$out]]></code>
-    </InvalidReturnStatement>
-    <InvalidReturnType>
-      <code><![CDATA[array{jobs: int, done: int, failed: int, cancelled: int, seconds: float, tokens: int}]]></code>
-    </InvalidReturnType>
   </file>
   <file src="app/talk_ai/lib/Service/Office.php">
     <FalsableReturnStatement>
@@ -1145,14 +1122,8 @@
     <RedundantCondition>
       <code><![CDATA[is_string($result)]]></code>
     </RedundantCondition>
-    <TypeDoesNotContainType>
-      <code><![CDATA['']]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="app/talk_ai/lib/Service/Web.php">
-    <InvalidArrayOffset>
-      <code><![CDATA[['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(int)round($bearing / 45) % 8]]]></code>
-    </InvalidArrayOffset>
     <InvalidOperand>
       <code><![CDATA[$a - $d]]></code>
       <code><![CDATA[$a - $d]]></code>
