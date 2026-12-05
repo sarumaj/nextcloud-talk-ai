@@ -268,7 +268,7 @@
 		key: t('API key'), model: t('Model'), baseUrl: t('Base URL'), timeout: t('Seconds to wait for an answer'), maxImages: t('Images per question (empty: the provider\'s limit)'),
 		headers: t('Extra headers (JSON, e.g. {"HTTP-Referer": "https://cloud.example"})'), provider: t('Provider name (shown and used for the bot\'s name)'),
 		binary: t('Command (name or absolute path)'), home: t('Credentials directory (HOME of the command, where it is logged in)'), php: t('PHP command line (for the tool bridge)'),
-		path: t('PATH for the command'), maxBudgetUsd: t('Most dollars per question (empty: no limit)'), taskType: t('Task type (default: chat with tools)'),
+		effort: t('Effort: low, medium, high, xhigh or max (empty: the model\'s)'), path: t('PATH for the command'), maxBudgetUsd: t('Most dollars per question (empty: no limit)'), taskType: t('Task type (default: chat with tools)'),
 		expires: t('Sign-in or key valid until (for monitoring; empty: unknown)'),
 	}
 	const FLAGS = {

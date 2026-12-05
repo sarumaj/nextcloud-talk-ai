@@ -137,6 +137,17 @@ settings it reads.
   meanwhile, and goes on with the next question of a document job. Calls are paired by the
   tool_use id Claude Code sends in `_meta`. With MCP off, each turn is a process of its own
   and tools go by `TextProtocol`.
+- `Engine/AntigravityCli.php`: Antigravity CLI (`agy`) on the server, for a subscription:
+  `agy -p` with stream-json in and out, `HOME` set to the sign-in's directory, its updater
+  off. Its own actions are denied by permission rules given with `--settings` for the run
+  (never saved); the bridge is in the process directory's workspace configuration
+  (`.agents/mcp_config.json`), every tool eager. A call is announced as a tool step named
+  `mcp_talkai_<tool>` and carries no id to the bridge: `ClaudeSession::accept()` pairs it with
+  the first announced call. Text only; the system prompt goes ahead of the first message. The
+  CLI sums tokens per process: a turn's are the difference. The saved conversation is deleted
+  when the session ends.
+- `Engine/ClaudeSession.php`: a CLI process between turns (both CLIs): the bridge's socket and
+  the calls waiting there.
 - `Engine/CliProcess.php`: the command line tools' processes: an argv array, never a shell.
 - `Engine/TaskProcessing.php`: whatever provider Nextcloud has for chat with tools (else
   chat, else plain text with `TextProtocol`), through `IManager`; never our own provider.

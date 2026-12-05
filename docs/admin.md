@@ -39,13 +39,14 @@ administration page show each part: present, version, and what is lost without i
 The app talks to the AI itself. Choose an engine under Administration → Assistant → AI in
 Talk (AI connection), or with `occ talk_ai:engine`:
 
-| Engine           | For                                                                  | Needs                                                                                         |
-| ---------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `anthropic`      | Claude by API key                                                    | a key from console.anthropic.com                                                              |
-| `gemini`         | Gemini by API key                                                    | a key from aistudio.google.com                                                                |
-| `openai`         | OpenAI, OpenRouter, DeepSeek, Mistral, Groq, Ollama, vLLM, LM Studio | a base URL; a key where the server needs one                                                  |
-| `claude-cli`     | Claude with a subscription (Claude Code on the server)               | the `claude` binary, a directory with its login for the web server's user, PHP's command line |
-| `taskprocessing` | whatever AI Nextcloud has (another app's provider)                   | a TaskProcessing provider for chat                                                            |
+| Engine            | For                                                                  | Needs                                                                                         |
+| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `anthropic`       | Claude by API key                                                    | a key from console.anthropic.com                                                              |
+| `gemini`          | Gemini by API key                                                    | a key from aistudio.google.com                                                                |
+| `openai`          | OpenAI, OpenRouter, DeepSeek, Mistral, Groq, Ollama, vLLM, LM Studio | a base URL; a key where the server needs one                                                  |
+| `claude-cli`      | Claude with a subscription (Claude Code on the server)               | the `claude` binary, a directory with its login for the web server's user, PHP's command line |
+| `antigravity-cli` | Gemini with a subscription (Antigravity CLI on the server)           | the `agy` binary, a directory with its sign-in for the web server's user, PHP's command line  |
+| `taskprocessing`  | whatever AI Nextcloud has (another app's provider)                   | a TaskProcessing provider for chat                                                            |
 
 Keys are encrypted in the database and never shown again; the page and `--show` say only
 whether one is set. Features a server claims but fails at (tools, images, structured
@@ -73,11 +74,23 @@ nothing else of the server's environment, without its own tools, and gives it th
 tools through a small MCP server over a private socket; `occ talk_ai:check` names any flag
 the installed version lacks.
 
-Gemini CLI is no longer an engine: Google stopped serving it to personal subscriptions
-on 2026-06-18, and its successor, Antigravity CLI, keeps its sign-in in a desktop keyring and
-forbids driving it from other software. Gemini answers through the engine `gemini` with an API
-key. A server that had chosen `gemini-cli` says it is not set up until another engine is chosen;
-it drops out of a fallback chain by itself.
+Antigravity CLI (`agy`, Google's successor of Gemini CLI) on the server, for an Antigravity
+subscription: install it for the web server's user, sign in once with `HOME` set to a
+directory of its own (`sudo -u www-data HOME=/var/lib/talk-ai/antigravity agy`, then the
+sign-in it offers), and give that directory as `--home`. Without a desktop keyring it keeps the
+sign-in in a file there. The app runs it with that `HOME`, its updater off
+(`AGY_CLI_DISABLE_AUTO_UPDATE`) and nothing else of the server's environment; every action of
+its own that touches the server (commands, files, URLs) is denied for the run, and the bot's
+tools come through the same MCP server as Claude Code's. It takes text alone: images and
+documents of a question are not shown to it (the bot names them). `--effort` sets its
+reasoning effort; `occ talk_ai:models antigravity-cli` lists the subscription's models. Each
+run's conversation is deleted from its home when the process ends. Google's terms let it run as
+a tool of another program, but the subscription is one person's: let only that person ask the
+bot that uses it.
+
+Gemini CLI (`gemini-cli`) is no longer an engine: Google stopped serving it to personal
+subscriptions on 2026-06-18. Gemini answers through `antigravity-cli`, or through `gemini` with
+an API key.
 
 In a sandbox around the CLI (Landlock, a container) that lets it start no other program, its
 tools cannot reach the app's MCP server (PHP): switch MCP off (`--off mcp`). Tools then go as
@@ -109,7 +122,7 @@ is not set up until an engine is chosen. Copy from AI-Hub's settings:
 | Provider Gemini, API                     | engine `gemini`                                           |
 | Provider OpenAI-compatible (its URL)     | engine `openai`, the same base URL                        |
 | Claude, command line (its path and home) | engine `claude-cli`, the same binary and home             |
-| Gemini, command line                     | engine `gemini` with an API key (Gemini CLI is no engine) |
+| Gemini, command line                     | engine `antigravity-cli`, or `gemini` with an API key     |
 | The model, per provider or for the app   | the engine's model                                        |
 | The additional prompt for the app        | scenario *Answers in Talk*, extra prompt                  |
 | The allowed users                        | access by groups (a group of those people)                |

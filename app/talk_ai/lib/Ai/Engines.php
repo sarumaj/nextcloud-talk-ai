@@ -39,7 +39,7 @@ class Engines {
 	}
 
 	/** Every engine there is, in the order the settings page lists them. */
-	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'taskprocessing'];
+	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'antigravity-cli', 'taskprocessing'];
 
 	/** The name of the engine questions go to. */
 	public function chosen(): string {
@@ -106,21 +106,22 @@ class Engines {
 	}
 
 	private function build(string $name, ?string $model): Engine {
-		if (!in_array($name, self::NAMES, true)) {
-			return new Missing(Errors::NOT_READY, $name);
-		}
+		// An unknown name is the match's default; its settings are none.
 		$settings = ($this->config ??= Server::get(Config::class))->engine($name);
 		if ($model !== null && $model !== '') {
 			$settings['model'] = $model;
 		}
-		$class = self::HTTP[$name] ?? null;
-		if ($class !== null) {
-			return new $class($this->http ??= Server::get(Http::class), $settings);
-		}
 		return match ($name) {
+			'anthropic', 'gemini', 'openai' => $this->overHttp(self::HTTP[$name], $settings),
 			'claude-cli' => new Engine\ClaudeCli($settings),
+			'antigravity-cli' => new Engine\AntigravityCli($settings),
 			'taskprocessing' => new Engine\TaskProcessing($this->taskProcessing ??= Server::get(\OCP\TaskProcessing\IManager::class), $settings),
 			default => new Missing(Errors::NOT_READY, $name),
 		};
+	}
+
+	/** @param class-string<Engine> $class */
+	private function overHttp(string $class, array $settings): Engine {
+		return new $class($this->http ??= Server::get(Http::class), $settings);
 	}
 }
