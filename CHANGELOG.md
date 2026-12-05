@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-05
+
 ### Added
 
 - **engines:** `antigravity-cli`: Gemini with an Antigravity subscription, through Google's
@@ -18,6 +20,10 @@
 ### Fixed
 
 - **engines:** a command line tool that prints its help to stderr had its flags cut off.
+
+### Dependencies
+
+- update all non-major dependencies
 
 ## 1.1.0 - 2026-11-29
 
