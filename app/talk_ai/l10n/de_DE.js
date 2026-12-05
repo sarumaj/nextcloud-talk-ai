@@ -235,6 +235,7 @@ OC.L10N.register(
         "not set": "nicht gesetzt",
         "set — type to replace": "gesetzt — zum Ersetzen tippen",
         "Command (name or absolute path)": "Befehl (Name oder absoluter Pfad)",
+        "Effort: low, medium, high, xhigh or max (empty: the model's)": "Aufwand: low, medium, high, xhigh oder max (leer: der des Modells)",
         "PATH for the command": "PATH für den Befehl",
         "Credentials directory (HOME of the command, where it is logged in)": "Verzeichnis der Anmeldedaten (HOME des Befehls, in dem er angemeldet ist)",
         "PHP command line (for the tool bridge)": "PHP-Kommandozeile (für die Werkzeugbrücke)",

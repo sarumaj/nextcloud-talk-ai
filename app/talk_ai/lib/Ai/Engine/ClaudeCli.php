@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\Ai\Engine;
 
-use OCA\TalkAi\Ai\Engine;
 use OCA\TalkAi\Ai\Errors;
 use OCA\TalkAi\Ai\Request;
 use OCA\TalkAi\Ai\Status;
@@ -36,7 +35,7 @@ use OCA\TalkAi\Ai\Usage;
  * turn, 600), php (the PHP command line for the bridge), maxBudgetUsd (per process),
  * path (PATH for the CLI), flags {mcp, search, streaming} (default on).
  */
-final class ClaudeCli implements Engine {
+final class ClaudeCli implements CliEngine {
 	private const REQUIRED = ['--print', '--input-format', '--output-format', '--verbose', '--no-session-persistence', '--tools', '--system-prompt'];
 	private const PREFIX = 'mcp__talkai__';
 	/** Images with one message: the Messages API's limit for many images. */
@@ -100,7 +99,7 @@ final class ClaudeCli implements Engine {
 		$fingerprint = sha1($request->system . json_encode([$request->tools, $request->search, $request->answerSchema, $request->onDelta !== null]));
 		$session = $request->session instanceof ClaudeSession && $request->session->alive() && $request->session->fingerprint === $fingerprint ? $request->session : null;
 		if ($session !== null && $last['role'] === 'tool' && $session->waiting !== []) {
-			$this->answer($session, $last);
+			$session->answer($last);
 		} elseif ($session !== null && $session->idle && $last['role'] === 'user') {
 			$session->idle = false;
 			$session->process->write(self::userLine($last['parts']));
@@ -179,30 +178,6 @@ final class ClaudeCli implements Engine {
 		return new ClaudeSession($process, $server, $token, $fingerprint);
 	}
 
-	/** Loop's results to the calls waiting at the bridge; what else the tool message holds goes with the first. */
-	private function answer(ClaudeSession $session, array $message): void {
-		$extraText = Request::textOf($message);
-		$images = array_map(fn (array $p) => ['type' => $p['type'], 'data' => $p['data']], Request::parts($message, 'image'));
-		foreach (Request::parts($message, 'tool_result') as $result) {
-			$conn = $session->waiting[$result['id']] ?? null;
-			if ($conn === null) {
-				continue;
-			}
-			$content = (string)$result['content'] . ($extraText !== '' ? "\n\n" . $extraText : '');
-			@fwrite($conn, json_encode(['content' => $content, 'error' => (bool)$result['error'], 'images' => $images], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
-			@fclose($conn);
-			unset($session->waiting[$result['id']]);
-			[$extraText, $images] = ['', []];
-		}
-		// A call Loop gave no result for must not hang the model.
-		foreach ($session->waiting as $conn) {
-			@fwrite($conn, '{"content": "Not run.", "error": true}' . "\n");
-			@fclose($conn);
-		}
-		$session->waiting = [];
-		$session->calls = [];
-	}
-
 	/** Reads the process until it waits for tool results, answers, fails or takes too long. */
 	private function read(ClaudeSession $session, Request $request, bool $keep): Turn {
 		$timeout = max(1, (int)($this->settings['timeout'] ?? 600));
@@ -242,7 +217,7 @@ final class ClaudeCli implements Engine {
 				return Turn::failed(Errors::provider('the command line tool stopped'), $usage);
 			}
 			if (is_resource($session->server) && in_array($session->server, $read, true)) {
-				$this->accept($session, $announced);
+				$session->accept($announced);
 				$quietSince = microtime(true);
 			}
 			$lines = $session->process->lines();
@@ -289,33 +264,6 @@ final class ClaudeCli implements Engine {
 				$session->process->kill();
 				return Turn::failed(self::error($tail !== '' ? $tail : 'the command line tool ended without an answer'), $usage);
 			}
-		}
-	}
-
-	/** A call from the bridge: kept with its connection until Loop has run it. */
-	private function accept(ClaudeSession $session, array $announced): void {
-		while (($conn = @stream_socket_accept($session->server, 0)) !== false) {
-			stream_set_blocking($conn, true);
-			stream_set_timeout($conn, 5);
-			$call = json_decode((string)fgets($conn), true);
-			if (!is_array($call) || !hash_equals($session->token, (string)($call['token'] ?? ''))) {
-				fclose($conn);
-				continue;
-			}
-			$id = (string)($call['id'] ?? '');
-			if ($id === '' || isset($session->waiting[$id])) {
-				// An older CLI without the tool_use id: the first announced call of that name without one.
-				$id = '';
-				foreach ($announced as $candidate) {
-					if (!isset($session->waiting[$candidate])) {
-						$id = $candidate;
-						break;
-					}
-				}
-				$id = $id !== '' ? $id : 'bridge-' . bin2hex(random_bytes(4));
-			}
-			$session->waiting[$id] = $conn;
-			$session->calls[$id] = ['name' => (string)($call['name'] ?? ''), 'args' => (array)($call['args'] ?? [])];
 		}
 	}
 

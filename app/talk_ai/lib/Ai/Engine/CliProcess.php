@@ -175,7 +175,8 @@ final class CliProcess {
 		try {
 			$process = new self([$binary, '--help'], $env, self::tempDir());
 			$process->closeInput();
-			$text = (string)$process->collect(microtime(true) + 20) . $process->stderrTail();
+			// Whole: a CLI may print its help to stderr (Antigravity's), where the tail would cut its flags off.
+			$text = (string)$process->collect(microtime(true) + 20) . (string)@file_get_contents($process->dir . '/stderr.txt');
 		} catch (\Throwable) {
 			return '';
 		}

@@ -68,14 +68,6 @@
       <code><![CDATA[$i]]></code>
     </InvalidOperand>
   </file>
-  <file src="app/talk_ai/lib/Ai/Engines.php">
-    <TypeDoesNotContainType>
-      <code><![CDATA['claude-cli']]></code>
-      <code><![CDATA['claude-cli']]></code>
-      <code><![CDATA['taskprocessing']]></code>
-      <code><![CDATA['taskprocessing']]></code>
-    </TypeDoesNotContainType>
-  </file>
   <file src="app/talk_ai/lib/Ai/Http.php">
     <RedundantCondition>
       <code><![CDATA[is_string($message)]]></code>

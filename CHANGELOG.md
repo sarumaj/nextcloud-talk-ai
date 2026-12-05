@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- **engines:** `antigravity-cli`: Gemini with an Antigravity subscription, through Google's
+  Antigravity CLI (`agy`) on the server, as `claude-cli` is for Claude: its own home with the
+  sign-in, its own actions denied, the bot's tools over the MCP bridge, the conversation
+  deleted after each run. It takes text alone (images and documents are named, not shown).
+  `--effort` sets its reasoning effort.
+
+### Fixed
+
+- **engines:** a command line tool that prints its help to stderr had its flags cut off.
+
 ## 1.1.0 - 2026-11-29
 
 ### Added

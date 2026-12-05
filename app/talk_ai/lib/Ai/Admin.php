@@ -22,6 +22,7 @@ class Admin {
 		'openai' => ['OpenAI-compatible (OpenAI, OpenRouter, Mistral, Ollama …)', 'api', ['key', 'model', 'baseUrl', 'headers', 'provider', 'timeout', 'maxImages', 'expires'],
 			['tools', 'images', 'structured', 'streaming', 'search', 'documents']],
 		'claude-cli' => ['Claude Code on the server (subscription)', 'cli', ['binary', 'home', 'model', 'timeout', 'php', 'path', 'maxBudgetUsd', 'expires'], ['mcp', 'search', 'streaming']],
+		'antigravity-cli' => ['Antigravity CLI on the server (Gemini, subscription)', 'cli', ['binary', 'home', 'model', 'effort', 'timeout', 'php', 'path', 'expires'], ['mcp', 'streaming']],
 		'taskprocessing' => ['Nextcloud\'s AI (TaskProcessing providers)', 'nextcloud', ['taskType', 'timeout'], []],
 	];
 	/** The scenarios the app registers, for their overrides: name => label. */
@@ -91,6 +92,10 @@ class Admin {
 			// The day the sign-in or key runs out, for monitoring (Metrics): a Claude Code token of setup-token holds a year.
 			if ($field === 'expires' && $settings[$field] !== null && Metrics::expiry((string)$settings[$field]) === null) {
 				$errors[$field] = 'a date (YYYY-MM-DD)';
+				unset($settings[$field]);
+			}
+			if ($field === 'effort' && $settings[$field] !== null && !in_array($settings[$field], ['low', 'medium', 'high', 'xhigh', 'max'], true)) {
+				$errors[$field] = 'low, medium, high, xhigh or max';
 				unset($settings[$field]);
 			}
 			if (in_array($field, ['binary', 'home', 'php'], true) && $settings[$field] !== null && !str_starts_with((string)$settings[$field], '/')

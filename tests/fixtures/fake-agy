@@ -1,0 +1,96 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * The Antigravity CLI (agy) as the tests need it: --help, `models`, `conversations clean`, and
+ * `-p` with stream-json in and out. It answers each user message with the steps in
+ * $HOME/script.json (one list per message, counted across its processes):
+ *
+ *   {"call": {"name": …, "args": {…}}}  a tool call over MCP (the bridge in the working
+ *                                       directory's .agents/mcp_config.json), else nothing
+ *   {"text": "…"}                       the answer
+ *   {"error": "…"}                      a failed result
+ *
+ * It logs its argv, the user messages, the tool results and cleaned conversations to
+ * $HOME/log.jsonl.
+ */
+
+$home = (string)getenv('HOME');
+$log = fn (array $entry) => file_put_contents($home . '/log.jsonl', json_encode($entry, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+$argv = array_slice($_SERVER['argv'], 1);
+if (in_array('--help', $argv, true)) {
+	echo "Usage: agy [flags]\n  -p, --print\n  --input-format\n  --output-format\n  --settings\n  --model\n  --effort\n  --conversation\n";
+	exit(0);
+}
+if (($argv[0] ?? '') === 'models') {
+	echo "Available models:\n\ngemini-4-carbon\tGemini 4 Carbon\ngemini-4-carbon-low\tGemini 4 Carbon (low)\n";
+	exit(0);
+}
+if (($argv[0] ?? '') === 'conversations') {
+	$log(['clean' => array_slice($argv, 2)]);
+	exit(0);
+}
+$log(['argv' => $argv, 'env' => array_keys(getenv()), 'cwd' => getcwd()]);
+$out = function (array $event): void {
+	fwrite(STDOUT, json_encode($event, JSON_UNESCAPED_SLASHES) . "\n");
+	fflush(STDOUT);
+};
+$script = json_decode((string)@file_get_contents($home . '/script.json'), true) ?: [];
+$conversation = 'c0ffee00-0000-4000-8000-' . substr(sha1((string)getmypid()), 0, 12);
+
+$mcp = null;
+$rpc = 0;
+$request = function (string $method, array $params) use (&$mcp, &$rpc): array {
+	$rpc++;
+	fwrite($mcp[1][0], json_encode(['jsonrpc' => '2.0', 'id' => $rpc, 'method' => $method, 'params' => (object)$params], JSON_UNESCAPED_SLASHES) . "\n");
+	return json_decode((string)fgets($mcp[1][1]), true) ?: [];
+};
+if (is_file('.agents/mcp_config.json')) {
+	$server = json_decode((string)file_get_contents('.agents/mcp_config.json'), true)['mcpServers']['talkai'];
+	$log(['mcp' => array_keys($server['tools'] ?? [])]);
+	$proc = proc_open([$server['command'], ...$server['args']], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes, null, $server['env'] + getenv());
+	$mcp = [$proc, $pipes];
+	$request('initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => (object)[], 'clientInfo' => ['name' => 'fake', 'version' => '1']]);
+}
+$out(['event' => 'init', 'conversation_id' => $conversation, 'init' => ['tools' => ['read_file', 'run_command']]]);
+
+$tokens = ['input_tokens' => 0, 'output_tokens' => 0, 'thinking_tokens' => 0, 'cache_read_tokens' => 0];
+$index = 0;
+while (($line = fgets(STDIN)) !== false) {
+	$message = json_decode($line, true);
+	$log(['user' => $message['message']['content'] ?? null, 'event' => $message['event'] ?? null]);
+	$n = (int)@file_get_contents($home . '/turns');
+	file_put_contents($home . '/turns', (string)($n + 1));
+	$steps = $script[$n] ?? [['text' => 'nothing scripted']];
+	foreach ($steps as $step) {
+		$index++;
+		$tokens['input_tokens'] += 100;
+		$tokens['cache_read_tokens'] += 50;
+		$tokens['output_tokens'] += 7;
+		if (isset($step['call'])) {
+			if ($mcp === null) {
+				continue;
+			}
+			$name = 'mcp_talkai_' . $step['call']['name'];
+			$out(['event' => 'step_update', 'step_update' => ['step_index' => $index, 'step_type' => 'tool', 'state' => 'ACTIVE', 'tool_name' => $name]]);
+			$result = $request('tools/call', ['name' => $step['call']['name'], 'arguments' => (object)$step['call']['args']]);
+			$log(['result' => $result['result'] ?? null]);
+			$out(['event' => 'step_update', 'step_update' => ['step_index' => $index, 'step_type' => 'tool', 'state' => 'DONE', 'tool_name' => $name]]);
+			continue;
+		}
+		if (isset($step['error'])) {
+			$out(['event' => 'result', 'result' => ['conversation_id' => $conversation, 'status' => 'ERROR', 'error' => $step['error'], 'usage' => $tokens]]);
+			continue;
+		}
+		$text = (string)($step['text'] ?? '');
+		foreach (str_split($text, 4) as $piece) {
+			$out(['event' => 'step_update', 'step_update' => ['step_index' => $index, 'step_type' => 'agent_response', 'state' => 'ACTIVE', 'text_delta' => $piece]]);
+		}
+		$out(['event' => 'step_update', 'step_update' => ['step_index' => $index, 'step_type' => 'agent_response', 'state' => 'DONE']]);
+		$out(['event' => 'result', 'result' => ['conversation_id' => $conversation, 'status' => 'SUCCESS', 'response' => $text . "\n", 'usage' => $tokens]]);
+	}
+}
