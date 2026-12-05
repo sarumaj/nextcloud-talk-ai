@@ -8,6 +8,8 @@
 # and Systran/faster-whisper-small and checked by their sha256: the container downloads
 # nothing.
 FROM python:3.13-slim-bookworm
+# apt without a terminal: no debconf front end to try first (a build argument, not in the image).
+ARG DEBIAN_FRONTEND=noninteractive
 ARG FRP_VERSION=0.61.1
 # renovate: datasource=pypi depName=piper-tts
 ARG PIPER_VERSION=1.8.0
