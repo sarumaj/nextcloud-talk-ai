@@ -236,6 +236,7 @@ OC.L10N.register(
         "set — type to replace": "ustawiony — wpisz, aby zastąpić",
         "Command (name or absolute path)": "Polecenie (nazwa lub ścieżka bezwzględna)",
         "Effort: low, medium, high, xhigh or max (empty: the model's)": "Wysiłek: low, medium, high, xhigh lub max (puste: modelu)",
+        "%s answers only some people on this server; ask another bot here.": "%s odpowiada na tym serwerze tylko niektórym osobom; zapytaj tu innego bota.",
         "PATH for the command": "PATH dla polecenia",
         "Credentials directory (HOME of the command, where it is logged in)": "Katalog danych logowania (HOME polecenia, w którym jest zalogowane)",
         "PHP command line (for the tool bridge)": "Wiersz poleceń PHP (dla mostu narzędzi)",

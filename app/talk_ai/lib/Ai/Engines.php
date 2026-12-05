@@ -24,6 +24,14 @@ class Engines {
 		'openai' => Engine\OpenAiCompatible::class,
 	];
 
+	/**
+	 * Another bot's choice, for the request (the app's further bots): its engine, model and
+	 * fallback instead of the administrator's, and no scenario's engine or model.
+	 *
+	 * @var array{engine: string, model: string, fallback: list<string>}|null
+	 */
+	private static ?array $steered = null;
+
 	/** @var array<string, Engine> */
 	private array $built = [];
 	private ?Engine $fixed = null;
@@ -41,14 +49,37 @@ class Engines {
 	/** Every engine there is, in the order the settings page lists them. */
 	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'antigravity-cli', 'taskprocessing'];
 
+	/** @param array{engine: string, model: string, fallback: list<string>}|null $choice null: the administrator's choice again */
+	public static function steer(?array $choice): void {
+		self::$steered = $choice;
+	}
+
+	/** @return list<array{engine: string, model: string, fallback: list<string>}> the further bots' choices (for monitoring) */
+	public function botChoices(): array {
+		$bots = json_decode($this->appConfig->getValueString(self::APP, 'bots', '{}'), true);
+		$out = [];
+		foreach (is_array($bots) ? $bots : [] as $bot) {
+			if (is_array($bot) && is_string($bot['engine'] ?? null)) {
+				$out[] = ['engine' => $bot['engine'], 'model' => (string)($bot['model'] ?? ''), 'fallback' => array_values(array_map('strval', (array)($bot['fallback'] ?? [])))];
+			}
+		}
+		return $out;
+	}
+
 	/** The name of the engine questions go to. */
 	public function chosen(): string {
+		if (self::$steered !== null) {
+			return self::$steered['engine'];
+		}
 		// None until the administrator chooses one: the bot then says it is not set up.
 		return $this->appConfig->getValueString(self::APP, 'ai_engine', '');
 	}
 
 	/** @return list<string> the engines that answer, in order, when the chosen one cannot (ai_fallback) */
 	public function fallback(): array {
+		if (self::$steered !== null) {
+			return array_values(array_filter(self::$steered['fallback'], fn ($n) => in_array($n, self::NAMES, true)));
+		}
 		$chain = json_decode($this->appConfig->getValueString(self::APP, 'ai_fallback', '[]'), true);
 		return array_values(array_filter(is_array($chain) ? $chain : [], fn ($n) => is_string($n) && in_array($n, self::NAMES, true)));
 	}
@@ -63,7 +94,9 @@ class Engines {
 	/** @return array{engine?: string, model?: string, prompt?: string} the administrator's choice for a scenario (ai_scenarios) */
 	public function scenario(string $name): array {
 		$all = json_decode($this->appConfig->getValueString(self::APP, 'ai_scenarios', '{}'), true);
-		return is_array($all[$name] ?? null) ? $all[$name] : [];
+		$choice = is_array($all[$name] ?? null) ? $all[$name] : [];
+		// Another bot answers with its own engine: a scenario keeps only its extra instruction.
+		return self::$steered !== null ? array_intersect_key($choice, ['prompt' => true]) : $choice;
 	}
 
 	/**
@@ -76,6 +109,9 @@ class Engines {
 		}
 		if ($name !== null) {
 			return $this->one($name, $model);
+		}
+		if (($model === null || $model === '') && self::$steered !== null && self::$steered['model'] !== '') {
+			$model = self::$steered['model'];
 		}
 		$chain = array_values(array_unique([$this->chosen(), ...$this->fallback()]));
 		if (count($chain) === 1) {

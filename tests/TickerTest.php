@@ -37,7 +37,7 @@ class TickerTest extends TestCase {
 			return true;
 		});
 		return new TickerController('talk_ai', $this->createStub(IRequest::class), $this->createStub(Dispatcher::class), $progress,
-			$conversation, new EnglishTexts(), $time);
+			$conversation, new EnglishTexts(), $time, new \OCA\TalkAi\Service\Bots($this->createStub(\OCP\IAppConfig::class)));
 	}
 
 	public function testShowsTheStepFromTenSecondsAndUpdatesItUntilDone(): void {

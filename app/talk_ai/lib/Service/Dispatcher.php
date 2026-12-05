@@ -43,7 +43,7 @@ class Dispatcher {
 		$this->handOff('process', ['token' => $token, 'userId' => $userId, 'messageId' => $messageId, 'text' => $text], function () use ($token, $userId, $messageId, $text): void {
 			// The job's arguments are limited to 4000 bytes: the text waits in the app config.
 			$ref = $this->park($text);
-			$this->jobList->add(ReplyJob::class, ['token' => $token, 'userId' => $userId, 'messageId' => $messageId, 'ref' => $ref]);
+			$this->jobList->add(ReplyJob::class, ['token' => $token, 'userId' => $userId, 'messageId' => $messageId, 'ref' => $ref, 'bot' => Bots::current()]);
 		});
 	}
 
@@ -61,7 +61,9 @@ class Dispatcher {
 	}
 
 	private function handOff(string $route, array $payload, callable $fallback): void {
+		// The bot the work is for goes along: the route answers as that bot (Bots).
 		$body = json_encode($payload + [
+			'bot' => Bots::current(),
 			'time' => $this->time->getTime(), 'nonce' => $this->random->generate(24, ISecureRandom::CHAR_ALPHANUMERIC),
 		], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 		try {

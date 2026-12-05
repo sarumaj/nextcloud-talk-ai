@@ -9,6 +9,11 @@
   sign-in, its own actions denied, the bot's tools over the MCP bridge, the conversation
   deleted after each run. It takes text alone (images and documents are named, not shown).
   `--effort` sets its reasoning effort.
+- **bots:** further bots beside the bot, each a bot of its own in Talk with its own name,
+  engine, model and fallback, and optionally the people and groups it answers alone (a
+  subscription is one person's): *Claude* and *Gemini* side by side. `occ talk_ai:bot` adds,
+  changes and removes them; `occ talk_ai:check` lists them. In a conversation with several,
+  the one named or replied to answers, and an edited question goes to the bot that answered.
 
 ### Fixed
 

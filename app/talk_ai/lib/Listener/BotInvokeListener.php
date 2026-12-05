@@ -8,6 +8,7 @@ namespace OCA\TalkAi\Listener;
 
 use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Service\Bot;
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Confirmations;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Dispatcher;
@@ -51,13 +52,17 @@ class BotInvokeListener implements IEventListener {
 		private Texts $texts,
 		private Requests $requests,
 		private LoggerInterface $logger,
+		private Bots $bots,
 	) {
 	}
 
 	public function handle(Event $event): void {
-		if (!method_exists($event, 'getBotUrl') || $event->getBotUrl() !== Application::BOT_URL) {
+		$id = method_exists($event, 'getBotUrl') ? Bots::idOf((string)$event->getBotUrl()) : null;
+		if ($id === null) {
 			return;
 		}
+		// Talk invokes each enabled bot with the same message: this event is this bot's.
+		$this->bots->use($id);
 		$activity = $event->getMessage();
 		// Nothing may escape into Talk's posting of the message.
 		try {
@@ -78,7 +83,8 @@ class BotInvokeListener implements IEventListener {
 		if (!is_array($object) || ($object['name'] ?? '') !== 'message') {
 			return;
 		}
-		$repliesToBot = str_starts_with((string)($activity['object']['inReplyTo']['actor']['id'] ?? $activity['inReplyTo']['actor']['id'] ?? ''), 'bots/');
+		// A reply to this bot's message: with several bots in the conversation, only the one replied to answers.
+		$repliesToBot = (string)($activity['object']['inReplyTo']['actor']['id'] ?? $activity['inReplyTo']['actor']['id'] ?? '') === 'bots/' . Bots::actorId();
 		$this->question($event, $actorId, (string)($activity['target']['id'] ?? ''), (int)($object['id'] ?? 0),
 			self::plainText((string)($object['content'] ?? '')), $repliesToBot);
 	}
@@ -115,7 +121,7 @@ class BotInvokeListener implements IEventListener {
 		$parsed = trim(str_replace('{file}', '', self::plainText((string)($activity['object']['content'] ?? ''))));
 		$parent = (int)$comment->getParentId() > 0 ? $this->conversation->comment($room, (int)$comment->getParentId()) : null;
 		$text = $parsed !== '' && !str_starts_with($parsed, '{') ? $parsed : $caption;
-		$this->question($event, $actorId, $token, $messageId, $text !== '' ? $text : '{file}', $parent !== null && $parent->getActorType() === 'bots');
+		$this->question($event, $actorId, $token, $messageId, $text !== '' ? $text : '{file}', $parent !== null && $parent->getActorType() === 'bots' && $parent->getActorId() === Bots::actorId());
 	}
 
 	/**
@@ -128,6 +134,10 @@ class BotInvokeListener implements IEventListener {
 			return;
 		}
 		$named = self::names($text, $this->bot->name());
+		// Addressed to another of the app's bots ("@Gemini …" in a conversation with Claude too): not this one's.
+		if (!$named && !$repliesToBot && $this->namesAnother($text)) {
+			return;
+		}
 		$guest = !str_starts_with($actorId, 'users/');
 		if (!$guest) {
 			// The person's running job: "stop" cancels it, and a waiting preview takes this as its answer.
@@ -149,6 +159,10 @@ class BotInvokeListener implements IEventListener {
 		}
 		if ($guest && !$this->switches->guestsAllowed()) {
 			$event->addAnswer('ℹ️ ' . $this->texts->t('', '%s answers only members of this Nextcloud; an administrator can allow guests.', [$this->bot->name()]), $messageId);
+			return;
+		}
+		if (!$this->bots->mayUse(Bots::current(), $userId)) {
+			$event->addAnswer('ℹ️ ' . $this->texts->t($userId, '%s answers only some people on this server; ask another bot here.', [$this->bot->name()]), $messageId);
 			return;
 		}
 		$off = $this->switches->off($token, $userId);
@@ -198,7 +212,10 @@ class BotInvokeListener implements IEventListener {
 		if ($userId === '' || trim($text) === '' || $this->switches->off($token, $userId) !== '') {
 			return;
 		}
-		$this->conversation->removeBotReplies($room, $target['id']);
+		// Every bot in the conversation hears of the edit: the one that answered (it removes its answer) answers again.
+		if ($this->conversation->removeBotReplies($room, $target['id']) === 0 && $this->bots->all() !== []) {
+			return;
+		}
 		$this->requests->release($token, $target['id']);
 		$this->dispatcher->dispatch($token, $userId, $target['id'], $text);
 	}
@@ -224,6 +241,22 @@ class BotInvokeListener implements IEventListener {
 			// Feedback: the job (task, model, outcome) is the example, this the rating.
 			$this->jobs->setOption($job['id'], 'rating', ['value' => $emoji === '👍' ? 1 : -1, 'by' => $userId, 'file' => $fileId, 'time' => time()]);
 		}
+	}
+
+	/** Whether the text addresses one of the app's other bots by name. */
+	private function namesAnother(string $text): bool {
+		$names = Bots::current() !== '' ? [$this->bot->nameOf('')] : [];
+		foreach ($this->bots->all() as $id => $bot) {
+			if ($id !== Bots::current()) {
+				$names[] = trim((string)$bot['name']);
+			}
+		}
+		foreach ($names as $name) {
+			if ($name !== '' && self::names($text, $name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private function confirmationOpen(string $token, string $userId): bool {

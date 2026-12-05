@@ -235,6 +235,7 @@
         "set — type to replace": "gesetzt — zum Ersetzen tippen",
         "Command (name or absolute path)": "Befehl (Name oder absoluter Pfad)",
         "Effort: low, medium, high, xhigh or max (empty: the model's)": "Aufwand: low, medium, high, xhigh oder max (leer: der des Modells)",
+        "%s answers only some people on this server; ask another bot here.": "%s antwortet auf diesem Server nur bestimmten Personen; frag hier einen anderen Bot.",
         "PATH for the command": "PATH für den Befehl",
         "Credentials directory (HOME of the command, where it is logged in)": "Verzeichnis der Anmeldedaten (HOME des Befehls, in dem er angemeldet ist)",
         "PHP command line (for the tool bridge)": "PHP-Kommandozeile (für die Werkzeugbrücke)",

@@ -110,6 +110,29 @@ Nextcloud's own AI features (Assistant, Mail, Talk's summaries) can use the app'
 switch on "Nextcloud's Assistant, Mail and Talk use this engine". Their tasks count against
 the limits as the account `nextcloud` where they have no person.
 
+### More than one bot
+
+Besides the bot, further bots can answer with an engine of their own: *Claude* with a
+subscription and *Gemini* as the cheaper one, side by side. Each is a bot of its own in Talk
+(enabled per conversation like any bot), with its own name, engine, model and fallback, and
+optionally the people and groups it answers alone: a subscription is one person's, so a bot
+on someone's subscription answers that person. Everything else is shared: the tools, the
+limits, the access settings and the memory of a conversation. The engine's settings (its key,
+home or binary) are set with `occ talk_ai:engine` as for the bot.
+
+```bash
+occ talk_ai:bot gemini --name Gemini --engine antigravity-cli --user dawid
+occ talk_ai:bot gemini --model gemini-4-carbon --fallback gemini   # change it
+occ talk_ai:bot                                                    # every bot, ready or why not
+occ talk_ai:bot gemini --remove                                    # from Talk and every conversation
+```
+
+In a conversation with several of them, people name the one they mean (`@Gemini …`), or reply
+to its message; a question without a name, where no one else is in the conversation, gets one
+answer, from whichever bot takes it first. An edited question is answered again by the bot
+that answered it. Scenario overrides (engine, model) apply to the bot only: a further bot keeps
+its engine and takes only a scenario's extra instruction. `occ talk_ai:check` lists each bot.
+
 ### Migrating from AI-Hub
 
 Until 0.11 the app answered through the app AI-Hub; from 0.12 it connects itself and AI-Hub is

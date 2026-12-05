@@ -9,6 +9,7 @@ namespace OCA\TalkAi\Listener;
 use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Service\Bot;
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Texts;
 use OCP\EventDispatcher\Event;
@@ -31,13 +32,16 @@ class BotEnabledListener implements IEventListener {
 		private IAppConfig $appConfig,
 		private Texts $texts,
 		private LoggerInterface $logger,
+		private Bots $bots,
 	) {
 	}
 
 	public function handle(Event $event): void {
-		if (!method_exists($event, 'getBotServer') || $event->getBotServer()->getUrl() !== Application::BOT_URL) {
+		$id = method_exists($event, 'getBotServer') ? Bots::idOf((string)$event->getBotServer()->getUrl()) : null;
+		if ($id === null) {
 			return;
 		}
+		$this->bots->use($id);
 		try {
 			$this->conversation->postText($event->getRoom(), $this->notice(), 0);
 		} catch (\Throwable $e) {

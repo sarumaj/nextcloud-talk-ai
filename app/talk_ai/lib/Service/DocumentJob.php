@@ -115,6 +115,7 @@ class DocumentJob {
 		private Progress $progress,
 		private LoggerInterface $logger,
 		private Hub $hub,
+		private Bots $bots,
 	) {
 	}
 
@@ -145,6 +146,7 @@ class DocumentJob {
 		if ($row === null) {
 			return;
 		}
+		$this->bots->use((string)($row['options']['bot'] ?? ''));
 		$this->job = ['id' => $id, 'token' => $row['token'], 'userId' => $row['user_id'], 'messageId' => $row['message_id'],
 			'task' => $row['task'], 'format' => $row['format'], 'name' => $row['name'], 'attempts' => $row['attempts']] + $row['options'];
 		$this->started = microtime(true);

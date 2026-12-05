@@ -33,6 +33,7 @@ class Health {
 		private Admin $admin,
 		private Engines $engines,
 		private Harvester $harvester,
+		private ?Bots $bots = null,
 	) {
 	}
 
@@ -45,7 +46,7 @@ class Health {
 		$out[] = self::item('AI connection', $status->ready, $status->ready ? $status->engine . ': ' . $status->provider . ' ' . $status->model
 			. ' (images ' . ($status->images ? $status->maxImages : 'no') . ', search ' . ($status->search ? 'yes' : 'no') . ', PDFs ' . ($status->documents ? 'yes' : 'no')
 			. ', streaming ' . ($status->streaming ? 'yes' : 'no') . ')' : 'not ready (' . $status->reason . ')', 'the bot cannot answer at all');
-		$out = [...$out, ...$this->engineItems()];
+		$out = [...$out, ...$this->engineItems(), ...$this->botItems()];
 		if ($status->ready) {
 			if ($deep) {
 				$this->capabilities->reset();
@@ -94,6 +95,24 @@ class Health {
 		$out[] = self::item('Text-to-speech', $tts ? true : null, $tts ? 'a provider is installed' : 'no provider (e.g. the External App talk_ai_voice)', 'voice messages are answered in text only');
 		$out[] = self::item('PHP zip', extension_loaded('zip'), extension_loaded('zip') ? phpversion('zip') : 'missing', 'no office files read or written');
 		$out[] = $this->cron();
+		return $out;
+	}
+
+	/** Each further bot (Bots): its engine ready or not, and whom it answers. */
+	private function botItems(): array {
+		$out = [];
+		foreach ($this->bots?->all() ?? [] as $id => $bot) {
+			$this->bots?->use($id);
+			try {
+				$status = $this->hub->status();
+			} finally {
+				$this->bots?->use('');
+			}
+			$who = [...(array)($bot['users'] ?? []), ...array_map(fn ($g) => 'group ' . $g, (array)($bot['groups'] ?? []))];
+			$out[] = self::item('Bot ' . $bot['name'] . ' (' . $id . ')', $status->ready,
+				$bot['engine'] . ': ' . ($status->ready ? 'ready, ' . $status->model : 'not ready (' . $status->reason . ')') . ($who !== [] ? '; answers ' . implode(', ', $who) . ' alone' : ''),
+				'the bot ' . $bot['name'] . ' cannot answer');
+		}
 		return $out;
 	}
 

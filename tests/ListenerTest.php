@@ -9,6 +9,7 @@ namespace OCA\TalkAi\Tests;
 use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Listener\BotInvokeListener;
 use OCA\TalkAi\Service\Bot;
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Dispatcher;
 use OCA\TalkAi\Service\Jobs;
@@ -60,6 +61,12 @@ class ListenerTest extends TestCase {
 	private string $caption = 'explain this picture';
 	/** Whether the shared file (message 200) is a voice message. */
 	private bool $voice = false;
+	/** How many of the current bot's answers an edit removes. */
+	private int $answers = 1;
+
+	protected function tearDown(): void {
+		(new Bots($this->createStub(IAppConfig::class)))->use('');
+	}
 
 	private function listener(): BotInvokeListener {
 		$dispatcher = $this->createStub(Dispatcher::class);
@@ -69,7 +76,9 @@ class ListenerTest extends TestCase {
 		$conversation = $this->createStub(Conversation::class);
 		$conversation->method('numberOfPeople')->willReturnCallback(fn () => $this->people);
 		$bot = $this->createStub(Bot::class);
-		$bot->method('name')->willReturn('Claude');
+		$names = ['' => 'Claude', 'gemini' => 'Gemini'];
+		$bot->method('name')->willReturnCallback(fn () => $names[Bots::current()]);
+		$bot->method('nameOf')->willReturnCallback(fn ($id) => $names[$id]);
 		$jobs = $this->createStub(Jobs::class);
 		$jobs->method('active')->willReturnCallback(fn () => $this->active);
 		$jobs->method('cancel')->willReturnCallback(function ($id) {
@@ -109,9 +118,9 @@ class ListenerTest extends TestCase {
 			'text' => '{"message":"@Claude what about Tuesday?","parameters":[]}', 'time' => time() - 120]);
 		$conversation->method('removeBotReplies')->willReturnCallback(function ($room, $id) {
 			$this->removed[] = $id;
-			return 1;
+			return $this->answers;
 		});
-		return new BotInvokeListener($dispatcher, $conversation, $bot, $jobs, $switches, $appConfig, new EnglishTexts(), $requests, new NullLogger());
+		return new BotInvokeListener($dispatcher, $conversation, $bot, $jobs, $switches, $appConfig, new EnglishTexts(), $requests, new NullLogger(), new Bots($appConfig));
 	}
 
 	private static function message(string $text, string $actor = 'users/ewa', int $id = 100, array $extra = []): array {
@@ -130,6 +139,47 @@ class ListenerTest extends TestCase {
 		$this->people = 1;
 		$listener->handle(new FakeBotEvent(self::message('and this?', id: 101)));
 		$this->assertCount(2, $this->dispatched);
+	}
+
+	public function testAFurtherBotAnswersWithItsOwnNameAndOnlyThosePeopleItIsFor(): void {
+		$this->config['bots'] = '{"gemini": {"name": "Gemini", "engine": "antigravity-cli", "users": ["dawid"]}}';
+		$gemini = Application::BOT_URL . '/gemini';
+		$listener = $this->listener();
+		$listener->handle(new FakeBotEvent(self::message('@Gemini hi', 'users/dawid'), $gemini));
+		$this->assertSame('dawid', $this->dispatched[0][1]);
+		$this->assertSame('gemini', Bots::current(), 'the hand-off goes as Gemini');
+		$listener->handle($event = new FakeBotEvent(self::message('@Gemini hi', id: 101), $gemini));
+		$this->assertCount(1, $this->dispatched, 'Gemini answers dawid alone');
+		$this->assertStringContainsString('Gemini answers only some people', $event->answers[0]);
+		// Talk asks Claude too, with the same message: it is Gemini's.
+		$this->people = 1;
+		$listener->handle(new FakeBotEvent(self::message('@Gemini hi', 'users/dawid', 102)));
+		$this->assertCount(1, $this->dispatched);
+		$this->assertSame('', Bots::current());
+		$listener->handle(new FakeBotEvent(self::message('hi there', 'users/dawid', 103)));
+		$this->assertCount(2, $this->dispatched, 'unnamed, with no one else: Claude answers');
+	}
+
+	public function testAReplyGoesToTheBotRepliedTo(): void {
+		$this->config['bots'] = '{"gemini": {"name": "Gemini", "engine": "antigravity-cli"}}';
+		$reply = ['inReplyTo' => ['type' => 'Note', 'actor' => ['type' => 'Person', 'id' => 'bots/' . Bots::actorId('gemini')]]];
+		$listener = $this->listener();
+		$listener->handle(new FakeBotEvent(self::message('and why?', extra: $reply)));
+		$this->assertSame([], $this->dispatched, 'Claude was not replied to');
+		$listener->handle(new FakeBotEvent(self::message('and why?', extra: $reply), Application::BOT_URL . '/gemini'));
+		$this->assertCount(1, $this->dispatched);
+	}
+
+	public function testAnEditIsAnsweredAgainOnlyByTheBotThatAnswered(): void {
+		$this->config['bots'] = '{"gemini": {"name": "Gemini", "engine": "antigravity-cli"}}';
+		$edited = self::system('message_edited');
+		$this->answers = 0;
+		$this->listener()->handle(new FakeBotEvent($edited, Application::BOT_URL . '/gemini'));
+		$this->assertSame([[], []], [$this->released, $this->dispatched]);
+		$this->answers = 1;
+		$this->listener()->handle(new FakeBotEvent($edited));
+		$this->assertSame([100], $this->released);
+		$this->assertCount(1, $this->dispatched);
 	}
 
 	public function testOtherBotsEventsAreNotOurs(): void {

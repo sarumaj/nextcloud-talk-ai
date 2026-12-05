@@ -73,8 +73,8 @@ class Application extends App implements IBootstrap {
 		});
 	}
 
-	/** The id Talk gives the bot's messages: "bot-" and the SHA-1 of its address. */
+	/** The id Talk gives the current bot's messages: "bot-" and the SHA-1 of its address (Service\Bots). */
 	public static function botActorId(): string {
-		return 'bot-' . sha1(self::BOT_URL);
+		return \OCA\TalkAi\Service\Bots::actorId();
 	}
 }
