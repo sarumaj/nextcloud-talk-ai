@@ -195,7 +195,7 @@ class DocumentJobTest extends TestCase {
 		$bot->method('name')->willReturn('AI');
 		$job = new TestDocumentJob($this->sandbox, $conversation, $appConfig, $jobs, $policy, $config, $root, $urls, $bot,
 			$this->createStub(Dispatcher::class), $this->createStub(Actions::class), $this->createStub(IAppData::class), new EnglishTexts(), new FakeProgress(), new NullLogger(),
-			$hub->hub($appConfig));
+			$hub->hub($appConfig), new \OCA\TalkAi\Service\Bots($appConfig));
 		$job->noSleep = true;
 		return $job;
 	}

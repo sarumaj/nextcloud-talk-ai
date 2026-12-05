@@ -148,6 +148,9 @@ settings it reads.
   when the session ends.
 - `Engine/ClaudeSession.php`: a CLI process between turns (both CLIs): the bridge's socket and
   the calls waiting there.
+- `Service/Bots.php` (outside the layer): the further bots. The current bot is set where a
+  request enters (Talk's event by its address, the hand-offs and jobs by the id they carry);
+  `Engines::steer()` gives the layer that bot's engine, model and fallback for the request.
 - `Engine/CliProcess.php`: the command line tools' processes: an argv array, never a shell.
 - `Engine/TaskProcessing.php`: whatever provider Nextcloud has for chat with tools (else
   chat, else plain text with `TextProtocol`), through `IManager`; never our own provider.

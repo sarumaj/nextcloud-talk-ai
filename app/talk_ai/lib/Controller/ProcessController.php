@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\Controller;
 
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Dispatcher;
 use OCA\TalkAi\Service\Reply;
 use OCP\AppFramework\Controller;
@@ -28,6 +29,7 @@ class ProcessController extends Controller {
 		private Dispatcher $dispatcher,
 		private Reply $reply,
 		private ITimeFactory $time,
+		private Bots $bots,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -46,6 +48,7 @@ class ProcessController extends Controller {
 		// The caller stops waiting after a second or two; the answer takes longer.
 		ignore_user_abort(true);
 		set_time_limit(0);
+		$this->bots->use((string)($job['bot'] ?? ''));
 		$this->reply->answer((string)$job['token'], (string)$job['userId'], (int)$job['messageId'], (string)$job['text']);
 		// The Dispatcher's sign that the question was taken here.
 		return new DataResponse(['answered' => true]);

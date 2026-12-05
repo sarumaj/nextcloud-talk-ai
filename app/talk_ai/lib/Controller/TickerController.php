@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\Controller;
 
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Dispatcher;
 use OCA\TalkAi\Service\Progress;
@@ -40,6 +41,7 @@ class TickerController extends Controller {
 		private Conversation $conversation,
 		private Texts $texts,
 		private ITimeFactory $time,
+		private Bots $bots,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -57,6 +59,7 @@ class TickerController extends Controller {
 		}
 		ignore_user_abort(true);
 		set_time_limit(0);
+		$this->bots->use((string)($job['bot'] ?? ''));
 		$this->tick((string)$job['key']);
 		return new DataResponse(['answered' => true]);
 	}

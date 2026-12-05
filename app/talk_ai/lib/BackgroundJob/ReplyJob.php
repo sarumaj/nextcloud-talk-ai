@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\TalkAi\BackgroundJob;
 
 use OCA\TalkAi\AppInfo\Application;
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Reply;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
@@ -18,6 +19,7 @@ class ReplyJob extends QueuedJob {
 		ITimeFactory $time,
 		private Reply $reply,
 		private IAppConfig $appConfig,
+		private Bots $bots,
 	) {
 		parent::__construct($time);
 	}
@@ -27,6 +29,7 @@ class ReplyJob extends QueuedJob {
 		$text = $this->appConfig->getValueString(Application::APP_ID, $key, '', lazy: true);
 		$this->appConfig->deleteKey(Application::APP_ID, $key);
 		if ($text !== '') {
+			$this->bots->use((string)($argument['bot'] ?? ''));
 			$this->reply->answer((string)$argument['token'], (string)$argument['userId'], (int)$argument['messageId'], $text);
 		}
 	}

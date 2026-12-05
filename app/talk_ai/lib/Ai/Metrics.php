@@ -22,7 +22,7 @@ class Metrics {
 	) {
 	}
 
-	/** @return array<string, string> the engines in use, name => role (chosen, fallback, scenario) */
+	/** @return array<string, string> the engines in use, name => role (chosen, fallback, bot, scenario) */
 	public function inUse(): array {
 		$out = [];
 		if ($this->engines->chosen() !== '') {
@@ -30,6 +30,13 @@ class Metrics {
 		}
 		foreach ($this->engines->fallback() as $name) {
 			$out[$name] ??= 'fallback';
+		}
+		foreach ($this->engines->botChoices() as $bot) {
+			foreach ([$bot['engine'], ...$bot['fallback']] as $i => $name) {
+				if (in_array($name, Engines::NAMES, true)) {
+					$out[$name] ??= $i === 0 ? 'bot' : 'fallback';
+				}
+			}
 		}
 		foreach (array_keys(Admin::SCENARIOS) as $scenario) {
 			$name = (string)($this->engines->scenario($scenario)['engine'] ?? '');

@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\Controller;
 
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Dispatcher;
 use OCA\TalkAi\Service\DocumentJob;
 use OCP\AppFramework\Controller;
@@ -24,6 +25,7 @@ class DocumentController extends Controller {
 		private Dispatcher $dispatcher,
 		private DocumentJob $documents,
 		private ITimeFactory $time,
+		private Bots $bots,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -41,6 +43,7 @@ class DocumentController extends Controller {
 		}
 		ignore_user_abort(true);
 		set_time_limit(0);
+		$this->bots->use((string)($job['bot'] ?? ''));
 		$this->documents->run((int)($job['job'] ?? 0));
 		return new DataResponse(['answered' => true]);
 	}

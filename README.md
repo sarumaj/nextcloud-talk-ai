@@ -94,7 +94,8 @@ documents, slides, spreadsheets and flash cards, does maths and cites sources.
 It connects to the AI itself: Claude or Gemini by API key, any OpenAI-compatible server (OpenAI,
 OpenRouter, Mistral, Ollama, vLLM, …), Claude Code or Antigravity CLI (Gemini) on the server for
 a subscription, or whatever AI Nextcloud already has; with a fallback chain, limits and the use
-per day. It is named after the AI that answers: *Claude*, *Gemini*, *ChatGPT*, …
+per day. It is named after the AI that answers: *Claude*, *Gemini*, *ChatGPT*, …; further bots
+with an engine of their own can answer beside it (*Claude* and *Gemini* in one Talk).
 
 ## Screenshots
 

@@ -51,7 +51,8 @@ class Jobs {
 			'format' => $qb->createNamedParameter($format),
 			'name' => $qb->createNamedParameter(mb_substr($name, 0, 250)),
 			'task' => $qb->createNamedParameter($task),
-			'options' => $qb->createNamedParameter(json_encode($options, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+			// The bot the job is for (Bots): it delivers and reports as that bot.
+			'options' => $qb->createNamedParameter(json_encode($options + (Bots::current() !== '' ? ['bot' => Bots::current()] : []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
 			'created_at' => $qb->createNamedParameter($this->time->getTime(), IQueryBuilder::PARAM_INT),
 		])->executeStatement();
 		return $qb->getLastInsertId();
