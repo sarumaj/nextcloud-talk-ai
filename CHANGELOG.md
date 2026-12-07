@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.1 - 2026-12-07
+
 ### Fixed
 
 - **voice:** the image's build installs its Debian packages without trying debconf's interactive
