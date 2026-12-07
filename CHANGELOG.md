@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-07
+
 ### Added
 
 - **admin:** further bots can be added, edited (name, engine, model, fallback chain, allowed users
