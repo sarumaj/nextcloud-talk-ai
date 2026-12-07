@@ -53,6 +53,11 @@ $docs = 'https://git.ciepiela.org/dawid/nextcloud-talk-ai/src/branch/main/docs/a
 		</table>
 		<p><button type="button" id="talk-ai-scenarios-save"><?php p($l->t('Save the scenarios')); ?></button> <span id="talk-ai-scenarios-state" role="status"></span></p>
 
+		<h4><?php p($l->t('Further bots')); ?></h4>
+		<p class="settings-hint"><?php p($l->t('Additional bots in Talk, each with its own engine, model, fallback and access limits. Also: occ talk_ai:bot.')); ?></p>
+		<div id="talk-ai-bots"></div>
+		<p><button type="button" id="talk-ai-add-bot"><?php p($l->t('Add a bot')); ?></button></p>
+
 		<h4><?php p($l->t('Use per day (30 days)')); ?></h4>
 		<p class="settings-hint" id="talk-ai-running"></p>
 		<table class="talk-ai-table" id="talk-ai-usage" aria-label="<?php p($l->t('Use per day')); ?>">

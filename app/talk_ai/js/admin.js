@@ -276,7 +276,7 @@
 		fallbacks: t('The provider\'s own fallback model on refusal'), tools: t('Tool calls'), images: t('Images'), structured: t('Structured answers'),
 		mcp: t('Tools as real tool calls (MCP bridge; off: as text)'),
 	}
-	const ai = { engines: [], chosen: '', fallback: [], scenarios: {}, scenarioNames: {} }
+	const ai = { engines: [], chosen: '', fallback: [], scenarios: {}, scenarioNames: {}, bots: {} }
 	const engineOf = (name) => ai.engines.find((e) => e.name === name)
 	const stateText = (status) => (status.ready
 		? '✓ ' + t('ready') + (status.model ? ' · ' + status.provider + ' ' + status.model : '')
@@ -412,7 +412,97 @@
 		}))
 		options(document.getElementById('talk-ai-fallback-add'), ai.engines.filter((e) => e.name !== ai.chosen && !ai.fallback.includes(e.name)).map((e) => [e.name, e.label]), '')
 		renderScenarios()
+		renderBots()
 		renderUsage()
+	}
+
+	function botBox(id = '', bot = {}, isNew = false, note = '') {
+		const uid = 'talk-ai-bot-' + Math.random().toString(36).slice(2)
+		const box = el('fieldset', { className: 'talk-ai-style talk-ai-bot' })
+		if (!isNew) {
+			box.dataset.bot = id
+		}
+		const legend = el('legend', {}, el('strong', {}, isNew ? t('Add a bot') : (bot.name || id) + ' (' + id + ')'))
+		box.append(legend)
+		const textField = (key, label, value, placeholder = '', disabled = false) => {
+			const fid = uid + '-' + key
+			const input = el('input', { id: fid, type: 'text', value: value || '', placeholder, disabled })
+			box.append(el('div', { className: 'talk-ai-field' }, el('label', { htmlFor: fid }, label), input))
+			return input
+		}
+		const idInput = textField('id', t('Bot ID'), id, t('e.g. gemini'), !isNew)
+		const nameInput = textField('name', t('Name in Talk'), bot.name, t('e.g. Gemini'))
+		const engineId = uid + '-engine'
+		const engineSelect = el('select', { id: engineId })
+		const selectedEngine = bot.engine || ai.chosen || (ai.engines[0] ? ai.engines[0].name : '')
+		options(engineSelect, ai.engines.map((e) => [e.name, e.label]), selectedEngine)
+		box.append(el('div', { className: 'talk-ai-field' }, el('label', { htmlFor: engineId }, t('Engine')), engineSelect))
+		const modelInput = textField('model', t('Model'), bot.model, t('the engine\'s'))
+		const fallbackInput = textField('fallback', t('Fallback engines (engine ids, separated by commas)'), (bot.fallback || []).join(', '), t('none'))
+		const usersInput = textField('users', t('Who may ask this bot (user ids, separated by commas)'), (bot.users || []).join(', '), t('everyone'))
+		const groupsInput = textField('groups', t('Who may ask this bot (group ids, separated by commas)'), (bot.groups || []).join(', '), t('everyone'))
+		box.append(el('p', { className: 'settings-hint' }, t('Empty: everyone. When users or groups are named, the bot answers them alone.')))
+		const engineSlot = el('div')
+		const renderBotEngine = () => {
+			const eng = engineOf(engineSelect.value)
+			if (!eng) {
+				engineSlot.replaceChildren()
+				return
+			}
+			const details = el('details', {}, el('summary', {}, eng.label + ' — ' + stateText(eng.status)))
+			const enginePanel = panel(eng)
+			enginePanel.dataset.engine = eng.name
+			details.append(enginePanel)
+			engineSlot.replaceChildren(details)
+		}
+		renderBotEngine()
+		engineSelect.addEventListener('change', renderBotEngine)
+		box.append(engineSlot)
+		const result = el('span', { role: 'status' }, note)
+		const saveBtn = el('button', { type: 'button', className: 'primary' }, t('Save bot'))
+		saveBtn.addEventListener('click', async () => {
+			const botId = idInput.value.trim()
+			if (!botId) {
+				result.textContent = t('Give the bot an ID first.')
+				return
+			}
+			const body = {
+				name: nameInput.value.trim(),
+				engine: engineSelect.value,
+				model: modelInput.value.trim(),
+				fallback: list(fallbackInput.value),
+				users: list(usersInput.value),
+				groups: list(groupsInput.value),
+			}
+			const r = await send('PUT', '/settings/ai/bots/' + encodeURIComponent(botId), body)
+			if (r.ok) {
+				ai.bots = r.json.bots || {}
+				renderBots(botId, t('Saved.'))
+			} else {
+				result.textContent = Object.entries(r.json.errors || {}).map(([k, v]) => k + ': ' + v).join('; ') || t('Not saved.')
+			}
+		})
+		const removeBtn = el('button', { type: 'button' }, t('Remove this bot'))
+		removeBtn.addEventListener('click', async () => {
+			if (isNew) {
+				box.remove()
+				return
+			}
+			const r = await send('DELETE', '/settings/ai/bots/' + encodeURIComponent(id))
+			if (r.ok) {
+				ai.bots = r.json.bots || {}
+				renderBots()
+			} else {
+				result.textContent = t('Not saved.')
+			}
+		})
+		box.append(el('p', {}, saveBtn, ' ', removeBtn, ' ', result))
+		return box
+	}
+
+	function renderBots(notedId = '', note = '') {
+		const container = document.getElementById('talk-ai-bots')
+		container.replaceChildren(...Object.entries(ai.bots || {}).map(([id, bot]) => botBox(id, bot, false, id === notedId ? note : '')))
 	}
 
 	function renderScenarios() {
@@ -478,6 +568,9 @@
 		}
 	})
 
+	document.getElementById('talk-ai-add-bot').addEventListener('click', () => {
+		document.getElementById('talk-ai-bots').append(botBox('', {}, true))
+	})
 	document.getElementById('talk-ai-check').addEventListener('click', () => status(true))
 	fill(state)
 	status()

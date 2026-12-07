@@ -13,6 +13,8 @@ use OCA\TalkAi\Ai\Engine\Missing;
 use OCA\TalkAi\Ai\Engines;
 use OCA\TalkAi\Ai\Http;
 use OCA\TalkAi\Controller\SettingsController;
+use OCA\TalkAi\Service\Bot;
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\Health;
 use OCA\TalkAi\Service\Jobs;
 use OCA\TalkAi\Service\Policy;
@@ -51,8 +53,12 @@ class AiSettingsTest extends TestCase {
 		};
 		$request = $this->createStub(IRequest::class);
 		$request->method('getParams')->willReturnCallback(fn () => $this->params);
+		$bots = new Bots($this->memoryConfig());
+		$talkBot = $this->createStub(Bot::class);
+		$talkBot->method('installFurther')->willReturn(true);
+		$talkBot->method('uninstallFurther')->willReturn(true);
 		return new SettingsController('talk_ai', $request, $this->settings(), $this->createStub(Jobs::class), $this->createStub(IAppData::class),
-			new Admin($engines, $config, $this->memoryConfig()), $engines);
+			new Admin($engines, $config, $this->memoryConfig()), $engines, $bots, $talkBot);
 	}
 
 	public function testTheLimitsAndAccessAreCheckedAndSaved(): void {
@@ -126,5 +132,48 @@ class AiSettingsTest extends TestCase {
 		$this->assertSame(Admin::SCENARIOS, $data['scenarioNames']);
 		$this->assertSame(['days' => [], 'running' => 0], $data['usage']);
 		$this->assertFalse($data['engines'][0]['status']['ready'], 'no key: not ready');
+	}
+
+	public function testFurtherBotsCanBeConfiguredAndRemovedThroughTheAdminController(): void {
+		$controller = $this->controller();
+		$this->params = [
+			'name' => ' Gemini ',
+			'engine' => 'antigravity-cli',
+			'model' => ' gemini-4-carbon ',
+			'fallback' => ['antigravity-cli', 'gemini', 'gemini'],
+			'users' => [' dawid ', '', 'dawid', 'ewa'],
+			'groups' => ['family'],
+		];
+		$response = $controller->saveBot('gemini');
+		$this->assertSame(HttpStatus::STATUS_OK, $response->getStatus());
+		$expected = (object)['gemini' => [
+			'name' => 'Gemini',
+			'engine' => 'antigravity-cli',
+			'model' => 'gemini-4-carbon',
+			'fallback' => ['gemini'],
+			'users' => ['dawid', 'ewa'],
+			'groups' => ['family'],
+		]];
+		$this->assertEquals($expected, $response->getData()['bots']);
+		$this->assertEquals($expected, $controller->ai()->getData()['bots']);
+
+		// Clearing users and groups opens the bot to everyone.
+		$this->params = ['name' => 'Gemini', 'engine' => 'antigravity-cli', 'users' => [], 'groups' => []];
+		$cleared = $controller->saveBot('gemini');
+		$this->assertSame(HttpStatus::STATUS_OK, $cleared->getStatus());
+		$this->assertEquals((object)['gemini' => ['name' => 'Gemini', 'engine' => 'antigravity-cli']], $cleared->getData()['bots']);
+
+		// Validation errors return 400.
+		$this->params = ['name' => '', 'engine' => 'nope'];
+		$this->assertSame(HttpStatus::STATUS_BAD_REQUEST, $controller->saveBot('Bad_ID')->getStatus());
+		$bad = $controller->saveBot('gemini');
+		$this->assertSame(HttpStatus::STATUS_BAD_REQUEST, $bad->getStatus());
+		$this->assertSame(['name', 'engine'], array_keys((array)$bad->getData()['errors']));
+
+		// Removing drops the bot cleanly.
+		$removed = $controller->removeBot('gemini');
+		$this->assertSame(HttpStatus::STATUS_OK, $removed->getStatus());
+		$this->assertEquals((object)[], $removed->getData()['bots']);
+		$this->assertSame(HttpStatus::STATUS_BAD_REQUEST, $controller->removeBot('Bad_ID')->getStatus());
 	}
 }

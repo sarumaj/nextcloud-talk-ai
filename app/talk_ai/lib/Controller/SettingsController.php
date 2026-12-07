@@ -8,6 +8,8 @@ namespace OCA\TalkAi\Controller;
 
 use OCA\TalkAi\Ai\Admin as AiAdmin;
 use OCA\TalkAi\Ai\Engines;
+use OCA\TalkAi\Service\Bot;
+use OCA\TalkAi\Service\Bots;
 use OCA\TalkAi\Service\DocumentJob;
 use OCA\TalkAi\Service\Jobs;
 use OCA\TalkAi\Service\Settings;
@@ -30,6 +32,8 @@ class SettingsController extends Controller {
 		private IAppData $appData,
 		private AiAdmin $ai,
 		private Engines $engines,
+		private Bots $bots,
+		private Bot $talkBot,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -56,6 +60,7 @@ class SettingsController extends Controller {
 			'fallback' => $this->engines->fallback(),
 			'scenarios' => (object)$this->ai->scenarios(),
 			'scenarioNames' => AiAdmin::SCENARIOS,
+			'bots' => (object)$this->bots->all(),
 			'usage' => $this->ai->usage(30),
 		]);
 	}
@@ -93,6 +98,30 @@ class SettingsController extends Controller {
 	public function saveScenarios(array $scenarios = []): DataResponse {
 		$this->ai->setScenarios($scenarios);
 		return new DataResponse(['scenarios' => (object)$this->ai->scenarios()]);
+	}
+
+	/** Adds or changes a further bot and registers or renames it in Talk. */
+	public function saveBot(string $id): DataResponse {
+		if (preg_match(Bots::ID, $id) !== 1) {
+			return new DataResponse(['errors' => (object)['id' => 'lower-case letters, digits and "-", at most 32']], Http::STATUS_BAD_REQUEST);
+		}
+		[$bot, $errors] = Bots::validate($this->request->getParams());
+		if ($errors !== []) {
+			return new DataResponse(['errors' => (object)$errors], Http::STATUS_BAD_REQUEST);
+		}
+		$this->bots->set($id, $bot);
+		$installed = $this->talkBot->installFurther($id);
+		return new DataResponse(['bots' => (object)$this->bots->all(), 'installed' => $installed]);
+	}
+
+	/** Removes a further bot from Talk and the app's configuration. */
+	public function removeBot(string $id): DataResponse {
+		if (preg_match(Bots::ID, $id) !== 1) {
+			return new DataResponse(['error' => 'invalid bot id'], Http::STATUS_BAD_REQUEST);
+		}
+		$this->talkBot->uninstallFurther($id);
+		$this->bots->remove($id);
+		return new DataResponse(['bots' => (object)$this->bots->all()]);
 	}
 
 	public function models(string $name): DataResponse {

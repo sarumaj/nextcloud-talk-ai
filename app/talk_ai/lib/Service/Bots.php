@@ -110,6 +110,65 @@ class Bots {
 		return false;
 	}
 
+	/**
+	 * Validates and normalises a further bot's configuration.
+	 *
+	 * @param array<string, mixed> $input
+	 * @return array{array{name: string, engine: string, model?: string, fallback?: list<string>, users?: list<string>, groups?: list<string>}, array<string, string>}
+	 */
+	public static function validate(array $input): array {
+		$errors = [];
+		$name = trim((string)($input['name'] ?? ''));
+		if ($name === '') {
+			$errors['name'] = 'a name is required';
+		}
+		$engine = trim((string)($input['engine'] ?? ''));
+		if (!in_array($engine, Engines::NAMES, true)) {
+			$errors['engine'] = 'unknown engine';
+		}
+		$model = trim((string)($input['model'] ?? ''));
+		$fallback = [];
+		foreach ((array)($input['fallback'] ?? []) as $item) {
+			$fb = trim((string)$item);
+			if ($fb === '') {
+				continue;
+			}
+			if (!in_array($fb, Engines::NAMES, true)) {
+				$errors['fallback'] = 'unknown engine: ' . $fb;
+				break;
+			}
+			if ($fb !== $engine && !in_array($fb, $fallback, true)) {
+				$fallback[] = $fb;
+			}
+		}
+		$cleanList = static function (mixed $raw): array {
+			$out = [];
+			foreach ((array)$raw as $item) {
+				$v = mb_substr(trim((string)$item), 0, 64);
+				if ($v !== '' && !in_array($v, $out, true)) {
+					$out[] = $v;
+				}
+			}
+			return $out;
+		};
+		$bot = ['name' => $name, 'engine' => $engine];
+		if ($model !== '') {
+			$bot['model'] = $model;
+		}
+		if ($fallback !== []) {
+			$bot['fallback'] = $fallback;
+		}
+		$users = $cleanList($input['users'] ?? []);
+		if ($users !== []) {
+			$bot['users'] = $users;
+		}
+		$groups = $cleanList($input['groups'] ?? []);
+		if ($groups !== []) {
+			$bot['groups'] = $groups;
+		}
+		return [$bot, $errors];
+	}
+
 	/** Adds or changes a further bot (validated by the caller). */
 	public function set(string $id, array $bot): void {
 		$all = $this->all();
