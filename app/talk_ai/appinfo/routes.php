@@ -22,6 +22,8 @@ return [
 		['name' => 'settings#ai', 'url' => '/settings/ai', 'verb' => 'GET'],
 		['name' => 'settings#choose', 'url' => '/settings/ai/choice', 'verb' => 'PUT'],
 		['name' => 'settings#saveScenarios', 'url' => '/settings/ai/scenarios', 'verb' => 'PUT'],
+		['name' => 'settings#saveBot', 'url' => '/settings/ai/bots/{id}', 'verb' => 'PUT'],
+		['name' => 'settings#removeBot', 'url' => '/settings/ai/bots/{id}', 'verb' => 'DELETE'],
 		['name' => 'settings#saveEngine', 'url' => '/settings/ai/engines/{name}', 'verb' => 'PUT'],
 		['name' => 'settings#clearKey', 'url' => '/settings/ai/engines/{name}/key', 'verb' => 'DELETE'],
 		['name' => 'settings#models', 'url' => '/settings/ai/engines/{name}/models', 'verb' => 'GET'],

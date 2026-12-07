@@ -117,8 +117,9 @@ subscription and *Gemini* as the cheaper one, side by side. Each is a bot of its
 (enabled per conversation like any bot), with its own name, engine, model and fallback, and
 optionally the people and groups it answers alone: a subscription is one person's, so a bot
 on someone's subscription answers that person. Everything else is shared: the tools, the
-limits, the access settings and the memory of a conversation. The engine's settings (its key,
-home or binary) are set with `occ talk_ai:engine` as for the bot.
+limits, the access settings and the memory of a conversation. Further bots and their engine
+settings can be configured in **Administration settings → AI in Talk → Further bots**, or from
+the command line with `occ talk_ai:bot` and `occ talk_ai:engine`:
 
 ```bash
 occ talk_ai:bot gemini --name Gemini --engine antigravity-cli --user dawid

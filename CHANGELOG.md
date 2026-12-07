@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- **admin:** further bots can be added, edited (name, engine, model, fallback chain, allowed users
+  and groups, plus the bot's engine settings) and removed directly in **Administration settings →
+  AI in Talk → Further bots**, alongside `occ talk_ai:bot`.
+
 ## 1.2.1 - 2026-12-07
 
 ### Fixed

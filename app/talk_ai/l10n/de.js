@@ -1,11 +1,6 @@
 OC.L10N.register(
     "talk_ai",
     {
-        "New chat: I no longer read the messages before this one (they stay in the chat).": "Neuer Chat: Die Nachrichten vor dieser lese ich nicht mehr (sie bleiben im Chat).",
-        "Only the moderators of this conversation can start a new chat here, as it is everyone's.": "Nur die Moderatoren dieser Unterhaltung können hier einen neuen Chat beginnen, denn sie gehört allen.",
-        "this chat": "diesen Chat",
-        "A fresh start: I forget what was said before, the chat keeps it": "Neu anfangen: Ich vergesse, was vorher gesagt wurde, der Chat behält es",
-        "“new chat” or /new": "„neuer Chat“ oder /neu",
         "Building “%s”": "Erstelle „%s“",
         "Reading the guide for “%s”": "Lese die Anleitung für „%s“",
         "Checking the layout of “%s”": "Prüfe das Layout von „%s“",
@@ -220,6 +215,11 @@ OC.L10N.register(
         "Make a to-do list from this conversation: task, who, by when.": "Mach aus dieser Unterhaltung eine To-do-Liste: Aufgabe, wer, bis wann.",
         "/summary, /todo, /event, /minutes · \"stop\" · \"undo\"": "/zusammenfassen, /todo, /termin, /protokoll · „stop“ · „rückgängig“",
         "Thinking": "Denke nach",
+        "New chat: I no longer read the messages before this one (they stay in the chat).": "Neuer Chat: Die Nachrichten vor dieser lese ich nicht mehr (sie bleiben im Chat).",
+        "Only the moderators of this conversation can start a new chat here, as it is everyone's.": "Nur die Moderatoren dieser Unterhaltung können hier einen neuen Chat beginnen, denn sie gehört allen.",
+        "this chat": "diesen Chat",
+        "A fresh start: I forget what was said before, the chat keeps it": "Neu anfangen: Ich vergesse, was vorher gesagt wurde, der Chat behält es",
+        "“new chat” or /new": "„neuer Chat“ oder /neu",
         "AI limits and access": "KI-Grenzen und Zugang",
         "For every question to the AI, in Talk, document jobs and the OCS API.": "Für jede Frage an die KI, in Talk, Dokumentaufträgen und der OCS-API.",
         "AI connection": "KI-Verbindung",
@@ -317,6 +317,21 @@ OC.L10N.register(
         "Not saved yet …": "Noch nicht gespeichert …",
         "Not saved: {error}": "Nicht gespeichert: {error}",
         "Each change is saved as you make it.": "Jede Änderung wird gespeichert, sobald du sie machst.",
-        "The settings below are saved as you change them; the line at the bottom of the window says whether they were.": "Die Einstellungen unten werden gespeichert, sobald du sie änderst; die Zeile am unteren Fensterrand sagt, ob es geklappt hat."
+        "The settings below are saved as you change them; the line at the bottom of the window says whether they were.": "Die Einstellungen unten werden gespeichert, sobald du sie änderst; die Zeile am unteren Fensterrand sagt, ob es geklappt hat.",
+        "Further bots": "Weitere Bots",
+        "Additional bots in Talk, each with its own engine, model, fallback and access limits. Also: occ talk_ai:bot.": "Zusätzliche Bots in Talk, jeweils mit eigener Engine, eigenem Modell, Ausweichkette und Zugriffsbeschränkung. Auch: occ talk_ai:bot.",
+        "Add a bot": "Bot hinzufügen",
+        "Bot ID": "Bot-ID",
+        "e.g. gemini": "z. B. gemini",
+        "Name in Talk": "Name in Talk",
+        "e.g. Gemini": "z. B. Gemini",
+        "none": "keine",
+        "Fallback engines (engine ids, separated by commas)": "Ausweich-Engines (Engine-IDs, durch Kommas getrennt)",
+        "Who may ask this bot (user ids, separated by commas)": "Wer diesen Bot fragen darf (Benutzer-IDs, durch Kommas getrennt)",
+        "Who may ask this bot (group ids, separated by commas)": "Wer diesen Bot fragen darf (Gruppen-IDs, durch Kommas getrennt)",
+        "Empty: everyone. When users or groups are named, the bot answers them alone.": "Leer: alle. Sind Personen oder Gruppen genannt, antwortet der Bot nur ihnen.",
+        "Save bot": "Bot speichern",
+        "Remove this bot": "Diesen Bot entfernen",
+        "Give the bot an ID first.": "Gib dem Bot zuerst eine ID."
     },
-"nplurals=2; plural=(n != 1);");
+    "nplurals=2; plural=(n != 1);");

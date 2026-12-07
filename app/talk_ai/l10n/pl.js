@@ -1,11 +1,6 @@
 OC.L10N.register(
     "talk_ai",
     {
-        "New chat: I no longer read the messages before this one (they stay in the chat).": "Nowy czat: nie czytam już wiadomości sprzed tej (zostają w czacie).",
-        "Only the moderators of this conversation can start a new chat here, as it is everyone's.": "Tylko moderatorzy tej rozmowy mogą tu zacząć nowy czat, bo należy ona do wszystkich.",
-        "this chat": "ten czat",
-        "A fresh start: I forget what was said before, the chat keeps it": "Od nowa: zapominam, co było wcześniej, czat to zachowuje",
-        "“new chat” or /new": "„nowy czat” lub /nowy",
         "Building “%s”": "Tworzę „%s”",
         "Reading the guide for “%s”": "Czytam instrukcję dla „%s”",
         "Checking the layout of “%s”": "Sprawdzam układ „%s”",
@@ -220,6 +215,11 @@ OC.L10N.register(
         "Make a to-do list from this conversation: task, who, by when.": "Zrób z tej rozmowy listę zadań: zadanie, kto, do kiedy.",
         "/summary, /todo, /event, /minutes · \"stop\" · \"undo\"": "/podsumuj, /zadania, /spotkanie, /protokol · „stop” · „cofnij”",
         "Thinking": "Myślę",
+        "New chat: I no longer read the messages before this one (they stay in the chat).": "Nowy czat: nie czytam już wiadomości sprzed tej (zostają w czacie).",
+        "Only the moderators of this conversation can start a new chat here, as it is everyone's.": "Tylko moderatorzy tej rozmowy mogą tu zacząć nowy czat, bo należy ona do wszystkich.",
+        "this chat": "ten czat",
+        "A fresh start: I forget what was said before, the chat keeps it": "Od nowa: zapominam, co było wcześniej, czat to zachowuje",
+        "“new chat” or /new": "„nowy czat” lub /nowy",
         "AI limits and access": "Limity i dostęp do AI",
         "For every question to the AI, in Talk, document jobs and the OCS API.": "Dla każdego pytania do AI: w Talk, w zleceniach dokumentów i w API OCS.",
         "AI connection": "Połączenie AI",
@@ -317,6 +317,21 @@ OC.L10N.register(
         "Not saved yet …": "Jeszcze nie zapisano …",
         "Not saved: {error}": "Nie zapisano: {error}",
         "Each change is saved as you make it.": "Każda zmiana zapisuje się od razu.",
-        "The settings below are saved as you change them; the line at the bottom of the window says whether they were.": "Poniższe ustawienia zapisują się od razu po zmianie; wiersz na dole okna mówi, czy się udało."
+        "The settings below are saved as you change them; the line at the bottom of the window says whether they were.": "Poniższe ustawienia zapisują się od razu po zmianie; wiersz na dole okna mówi, czy się udało.",
+        "Further bots": "Dodatkowe boty",
+        "Additional bots in Talk, each with its own engine, model, fallback and access limits. Also: occ talk_ai:bot.": "Dodatkowe boty w Talk, każdy z własnym silnikiem, modelem, zapasowymi silnikami i ograniczeniami dostępu. Także: occ talk_ai:bot.",
+        "Add a bot": "Dodaj bota",
+        "Bot ID": "ID bota",
+        "e.g. gemini": "np. gemini",
+        "Name in Talk": "Nazwa w Talk",
+        "e.g. Gemini": "np. Gemini",
+        "none": "brak",
+        "Fallback engines (engine ids, separated by commas)": "Zapasowe silniki (ID silników, oddzielone przecinkami)",
+        "Who may ask this bot (user ids, separated by commas)": "Kto może pytać tego bota (ID użytkowników, oddzielone przecinkami)",
+        "Who may ask this bot (group ids, separated by commas)": "Kto może pytać tego bota (ID grup, oddzielone przecinkami)",
+        "Empty: everyone. When users or groups are named, the bot answers them alone.": "Puste: wszyscy. Gdy podano użytkowników lub grupy, bot odpowiada tylko im.",
+        "Save bot": "Zapisz bota",
+        "Remove this bot": "Usuń tego bota",
+        "Give the bot an ID first.": "Najpierw podaj ID bota."
     },
-"nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");
+    "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");
