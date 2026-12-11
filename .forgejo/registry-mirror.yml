@@ -1,0 +1,12 @@
+# The images of this repository that the homelab runs or builds on, for the registry mirror bot
+# (HomeLab's docs/services/09_forgejo-ci.md#registry-mirror): HomeLab's role nextcloud builds the
+# document sandbox (sandbox/Dockerfile) and the External App talk_ai_voice
+# (voice/exapp/Dockerfile) on cloud from the release's tag (not sandbox/exapp/Dockerfile, which
+# the homelab does not build). The bot reads these files at the default branch itself (FROM lines,
+# Compose's image: lines) and keeps a copy of each image in Forgejo's registry, which stands in
+# when the image's own registry fails.
+---
+discover:
+  files:
+    - sandbox/Dockerfile
+    - voice/exapp/Dockerfile
