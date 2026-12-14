@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.1 - 2026-12-14
+
 ### Fixed
 
 - **calls:** a question asked over an answer stops that answer and only that one: not a newer
