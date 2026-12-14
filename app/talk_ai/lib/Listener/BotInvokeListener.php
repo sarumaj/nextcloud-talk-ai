@@ -9,6 +9,7 @@ namespace OCA\TalkAi\Listener;
 use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Service\Bot;
 use OCA\TalkAi\Service\Bots;
+use OCA\TalkAi\Service\Calls;
 use OCA\TalkAi\Service\Confirmations;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Dispatcher;
@@ -30,7 +31,8 @@ use Psr\Log\LoggerInterface;
  * people only, never bots, and in a conversation with one person every message;
  * with more, a message that names it ("@Claude …", "Claude, …"), replies to it, or
  * answers its open question (a confirmation, a preview). Without being named it
- * also takes "stop" for the person's running document job.
+ * also takes "stop" for the person's running document job, and "/call" from anyone (which
+ * bot answers calls here; choosing it is for moderators).
  *
  * Reactions: ❌ ✋ 🛑 on a job's status message cancel the job; 👍 👎 on a delivered
  * document are kept as feedback. Edits and deletions of a message it answered: see
@@ -53,6 +55,7 @@ class BotInvokeListener implements IEventListener {
 		private Requests $requests,
 		private LoggerInterface $logger,
 		private Bots $bots,
+		private Calls $calls,
 	) {
 	}
 
@@ -133,12 +136,22 @@ class BotInvokeListener implements IEventListener {
 		if ($token === '' || $userId === '' || $messageId === 0 || trim($text) === '') {
 			return;
 		}
+		// "/call …": answered here at once, by one of the app's bots, in a group too; not for a
+		// guest where guests are not answered, nor where the bot is switched off.
+		$guest = !str_starts_with($actorId, 'users/');
+		$call = ($guest && !$this->switches->guestsAllowed()) || $this->switches->off($token, $userId) !== ''
+			? null : $this->calls->command($token, $userId, $text);
+		if ($call !== null) {
+			if ($call !== '') {
+				$event->addAnswer($call, $messageId);
+			}
+			return;
+		}
 		$named = self::names($text, $this->bot->name());
 		// Addressed to another of the app's bots ("@Gemini …" in a conversation with Claude too): not this one's.
 		if (!$named && !$repliesToBot && $this->namesAnother($text)) {
 			return;
 		}
-		$guest = !str_starts_with($actorId, 'users/');
 		if (!$guest) {
 			// The person's running job: "stop" cancels it, and a waiting preview takes this as its answer.
 			$job = $this->jobs->active($token, $userId);

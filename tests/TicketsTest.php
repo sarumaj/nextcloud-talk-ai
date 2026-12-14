@@ -14,11 +14,16 @@ use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\Ai\TicketJob;
 use OCA\TalkAi\Ai\Tickets;
 use OCA\TalkAi\Ai\Turn;
+use OCA\TalkAi\Controller\ApiController;
+use OCA\TalkAi\Service\Bots;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\IUser;
+use OCP\IUserSession;
 use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +44,7 @@ class TicketsTest extends TestCase {
 		return $hub;
 	}
 
-	private function tickets(Hub $hub, FakeHttp $http): Tickets {
+	private function tickets(Hub $hub, FakeHttp $http, ?Bots $bots = null): Tickets {
 		$jobs = $this->createStub(IJobList::class);
 		$jobs->method('add')->willReturnCallback(function ($class, $argument) {
 			$this->queued[] = [$class, $argument];
@@ -51,7 +56,7 @@ class TicketsTest extends TestCase {
 		$crypto = $this->createStub(ICrypto::class);
 		$crypto->method('encrypt')->willReturnCallback(fn ($v) => 'enc:' . $v);
 		$crypto->method('decrypt')->willReturnCallback(fn ($v) => substr($v, 4));
-		return new Tickets($hub, $this->memoryConfig(), $jobs, $http, $urls, $random, new Config($this->memoryConfig(), $crypto));
+		return new Tickets($hub, $this->memoryConfig(), $jobs, $http, $urls, $random, new Config($this->memoryConfig(), $crypto), $bots);
 	}
 
 	public function testATicketIsHandedOffSignedAndItsResultKeptForItsOwner(): void {
@@ -73,6 +78,37 @@ class TicketsTest extends TestCase {
 		$this->assertSame(['done', 'Hello.'], [$result['state'], $result['text']]);
 		$this->assertArrayNotHasKey('messages', $result);
 		$this->assertSame(['state' => 'error', 'error' => 'no-ticket'], $tickets->result('jan', $id), 'another person sees no ticket');
+	}
+
+	public function testATicketForAFurtherBotIsWorkedOutAsThatBot(): void {
+		$bots = new Bots($this->memoryConfig());
+		$bots->set('gemini', ['name' => 'Gemini', 'engine' => 'antigravity-cli']);
+		$asked = fn () => new Turn('as "' . Bots::current() . '"');
+		$tickets = $this->tickets($this->hub(new ScriptEngine([$asked, $asked])), new FakeHttp([[200, '{"taken":true}'], [200, '{"taken":true}']]), $bots);
+		$further = $tickets->ask('ewa', 'assistant', [['role' => 'user', 'text' => 'Hi']], [], 'gemini')['id'];
+		$main = $tickets->ask('ewa', 'assistant', [['role' => 'user', 'text' => 'Hi']])['id'];
+		$tickets->run($further);
+		$this->assertSame('', Bots::current(), 'the request is the main bot\'s again');
+		$tickets->run($main);
+		$this->assertSame(['as "gemini"', 'as ""'], [$tickets->result('ewa', $further)['text'], $tickets->result('ewa', $main)['text']]);
+	}
+
+	public function testTheApiTakesOnlyABotThePersonMayUse(): void {
+		$bots = new Bots($this->memoryConfig());
+		$bots->set('gemini', ['name' => 'Gemini', 'engine' => 'antigravity-cli', 'users' => ['jan']]);
+		$user = $this->createStub(IUser::class);
+		$user->method('getUID')->willReturn('ewa');
+		$session = $this->createStub(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$tickets = $this->createMock(Tickets::class);
+		$tickets->expects($this->once())->method('ask')->with('ewa', 'assistant', $this->anything(), $this->anything(), '')->willReturn(['id' => 't1']);
+		$api = new ApiController('talk_ai', $this->createStub(IRequest::class), $this->hub(new ScriptEngine([])), $tickets, $session, $bots);
+		$messages = [['role' => 'user', 'text' => 'Hi']];
+		foreach (['nope' => 404, '../x' => 404, 'gemini' => 403] as $bot => $status) {
+			$response = $api->ask('assistant', $messages, bot: $bot);
+			$this->assertSame([$status, ['error' => $status === 404 ? 'no-bot' : 'not-allowed']], [$response->getStatus(), $response->getData()], $bot);
+		}
+		$this->assertSame(202, $api->ask('assistant', $messages)->getStatus(), 'the main bot, as before');
 	}
 
 	public function testAFailedHandOffGoesToABackgroundJobAndRefusalsComeAtOnce(): void {

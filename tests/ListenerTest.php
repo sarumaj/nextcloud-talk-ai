@@ -10,6 +10,7 @@ use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Listener\BotInvokeListener;
 use OCA\TalkAi\Service\Bot;
 use OCA\TalkAi\Service\Bots;
+use OCA\TalkAi\Service\Calls;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Dispatcher;
 use OCA\TalkAi\Service\Jobs;
@@ -120,7 +121,7 @@ class ListenerTest extends TestCase {
 			$this->removed[] = $id;
 			return $this->answers;
 		});
-		return new BotInvokeListener($dispatcher, $conversation, $bot, $jobs, $switches, $appConfig, new EnglishTexts(), $requests, new NullLogger(), new Bots($appConfig));
+		return new BotInvokeListener($dispatcher, $conversation, $bot, $jobs, $switches, $appConfig, new EnglishTexts(), $requests, new NullLogger(), new Bots($appConfig), $this->createStub(Calls::class));
 	}
 
 	private static function message(string $text, string $actor = 'users/ewa', int $id = 100, array $extra = []): array {

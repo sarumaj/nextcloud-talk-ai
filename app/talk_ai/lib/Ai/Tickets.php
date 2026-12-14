@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\Ai;
 
+use OCA\TalkAi\Service\Bots;
 use OCP\BackgroundJob\IJobList;
 use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
@@ -18,7 +19,9 @@ use OCP\Security\ISecureRandom;
  * handed off as a signed request to our own run route, which the server keeps
  * working on after this side stops waiting; when that cannot be sent, a
  * background job takes it (with the next cron run). Questions and results are
- * kept in the app config (lazy), the results for KEEP seconds.
+ * kept in the app config (lazy), the results for KEEP seconds. A question for one of the
+ * app's further bots (the bot that took a call) keeps its id and is worked out with that bot's
+ * engine, model and fallback.
  */
 class Tickets {
 	public const KEEP = 1800;
@@ -34,6 +37,7 @@ class Tickets {
 		private IURLGenerator $urls,
 		private ISecureRandom $random,
 		private Config $config,
+		private ?Bots $bots = null,
 	) {
 	}
 
@@ -41,8 +45,8 @@ class Tickets {
 	 * @param array{search?: bool, images?: list<array>, conversation?: string} $options what can be kept: no callbacks
 	 * @return array{id?: string, error?: string}
 	 */
-	public function ask(string $userId, string $scenario, array $messages, array $options = []): array {
-		$refused = $this->hub->refused($userId, $scenario, $options);
+	public function ask(string $userId, string $scenario, array $messages, array $options = [], string $bot = ''): array {
+		$refused = $this->forBot($bot, fn () => $this->hub->refused($userId, $scenario, $options));
 		if ($refused !== '') {
 			return ['error' => $refused];
 		}
@@ -50,7 +54,7 @@ class Tickets {
 		$id = $this->random->generate(24, ISecureRandom::CHAR_ALPHANUMERIC);
 		$options = array_intersect_key($options, ['search' => 0, 'images' => 0, 'conversation' => 0, 'thinking' => 0]);
 		$this->put($id, ['user' => $userId, 'scenario' => $scenario, 'messages' => $messages, 'options' => $options,
-			'state' => 'queued', 'expires' => time() + self::KEEP]);
+			'bot' => $bot, 'state' => 'queued', 'expires' => time() + self::KEEP]);
 		$this->handOff($id);
 		return ['id' => $id];
 	}
@@ -73,13 +77,33 @@ class Tickets {
 		}
 		$this->put($id, ['state' => 'running'] + $ticket);
 		try {
-			$result = $this->hub->ask($ticket['user'], $ticket['scenario'], $ticket['messages'], $ticket['options']);
+			$result = $this->forBot((string)($ticket['bot'] ?? ''), fn () => $this->hub->ask($ticket['user'], $ticket['scenario'], $ticket['messages'], $ticket['options']));
 		} catch (\Throwable $e) {
 			$result = ['state' => 'error', 'error' => Errors::provider($e->getMessage())];
 		}
 		$this->put($id, ['state' => $result['state'], 'text' => (string)($result['text'] ?? ''), 'answer' => $result['answer'] ?? null,
 			'usage' => $result['usage'] ?? [], 'tools' => $result['tools'] ?? [], 'error' => (string)($result['error'] ?? ''),
 			'messages' => [], 'expires' => time() + self::KEEP] + $ticket);
+	}
+
+	/**
+	 * What $work gives, worked out as the bot ('' the main bot), as ReplyJob does.
+	 *
+	 * @template T
+	 * @param callable(): T $work
+	 * @return T
+	 */
+	private function forBot(string $bot, callable $work): mixed {
+		if ($this->bots === null || $bot === '') {
+			return $work();
+		}
+		$previous = Bots::current();
+		$this->bots->use($bot);
+		try {
+			return $work();
+		} finally {
+			$this->bots->use($previous);
+		}
 	}
 
 	public function sign(string $body): string {

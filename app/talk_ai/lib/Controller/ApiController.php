@@ -8,6 +8,7 @@ namespace OCA\TalkAi\Controller;
 
 use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\Ai\Tickets;
+use OCA\TalkAi\Service\Bots;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
@@ -29,6 +30,7 @@ class ApiController extends OCSController {
 		private Hub $hub,
 		private Tickets $tickets,
 		private IUserSession $session,
+		private Bots $bots,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -47,18 +49,25 @@ class ApiController extends OCSController {
 	 * @param list<array{role: string, text: string}> $messages the question last
 	 * @param string $conversation a token of the client's: the question goes on from the remembered turns
 	 * @param list<array{type: string, data: string}> $images base64, with the question
+	 * @param string $bot one of the app's further bots (its id) to answer instead of the main bot: one the person may use
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function ask(string $scenario, array $messages = [], string $conversation = '', array $images = [], bool $search = true): DataResponse {
+	public function ask(string $scenario, array $messages = [], string $conversation = '', array $images = [], bool $search = true, string $bot = ''): DataResponse {
 		$userId = (string)$this->session->getUser()?->getUID();
 		if (!isset($this->hub->scenarios()[$scenario])) {
 			return new DataResponse(['error' => 'no-scenario'], Http::STATUS_NOT_FOUND);
 		}
+		if ($bot !== '' && (preg_match(Bots::ID, $bot) !== 1 || $this->bots->get($bot) === null)) {
+			return new DataResponse(['error' => 'no-bot'], Http::STATUS_NOT_FOUND);
+		}
+		if (!$this->bots->mayUse($bot, $userId)) {
+			return new DataResponse(['error' => 'not-allowed'], Http::STATUS_FORBIDDEN);
+		}
 		$messages = array_values(array_map(fn ($m) => ['role' => ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user', 'text' => (string)($m['text'] ?? '')],
 			array_filter($messages, 'is_array')));
 		$ticket = $this->tickets->ask($userId, $scenario, $messages, array_filter(['conversation' => $conversation, 'images' => $images, 'search' => $search],
-			fn ($v) => $v !== '' && $v !== []));
+			fn ($v) => $v !== '' && $v !== []), $bot);
 		return isset($ticket['error'])
 			? new DataResponse(['error' => $ticket['error']], $ticket['error'] === 'rate-limited' || $ticket['error'] === 'busy' ? Http::STATUS_TOO_MANY_REQUESTS : Http::STATUS_BAD_REQUEST)
 			: new DataResponse(['id' => $ticket['id']], Http::STATUS_ACCEPTED);

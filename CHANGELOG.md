@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Added
+
+- **calls:** `/call <name>` lets a moderator choose which of the app's bots answers calls in a
+  conversation (`/call default` goes back, `/call` says which one it is). The OCS API's `ask`
+  takes `bot`, a further bot to answer as.
+
+### Fixed
+
+- **calls:** the bot's answers in a call were cut off by any sound: a cough, a click, a "mhm"
+  or its own voice coming back through the person's speakers stopped the rest of the answer.
+  A sound now pauses it, for a second at most once the sound ends, and only a question stops
+  it; anything else (noise, "mhm", its own words, Whisper's inventions) lets it go on, as does
+  a sound that is not `CALL_BARGE_IN_MS` (400 ms) of speech in a row within 1.5 s. While it
+  plays, audio below the level its own voice comes back at (learnt per person;
+  `CALL_ECHO_DB`, 15 dB, until then) is its echo. The
+  next sentences are made while one plays, a late audio track skips ahead instead of sending
+  a burst, and the log names each stop, each answer's parts, gaps, lateness and echo.
+- **calls:** a conversation with only a further bot (no main bot) rang unanswered, and a
+  further bot's limits to people and groups were not applied to calls. One bot now takes a
+  call: the main bot, else the first enabled further bot the person may use; the questions go
+  to that bot's engine. Why the bot does not join is logged at info level.
+
 ## 1.3.0 - 2026-12-07
 
 ### Added
