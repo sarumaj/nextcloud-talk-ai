@@ -19,6 +19,16 @@
   kept as first written when that comes back empty).
 - **calls:** when a person's audio stops while they hold the bot (a stalled connection), it
   goes on after 1.5 s (`went on: no audio …`).
+- **calls:** the bot waits for a person who is still speaking when it begins to talk, and says
+  "one moment" only when nobody speaks; their words are asked after the answer, which is not
+  dropped for them. A short "Ja", "Nein", "Tak" or "Yes" (a quarter of a second) is heard
+  while the bot is quiet, no longer dropped as noise. Nothing is said after the goodbye at the
+  time limit, and the bot leaves on time when its line plays nothing any more. The same words
+  from a person's two devices are asked once. A question shorter than four words no longer
+  changes the call's language. The bot's own question in the middle of a part, heard back, is
+  its echo; words Whisper repeats count once. Ticks go on until the answer's first words
+  play, a question still asked when the call ends is not waited for, and a setting that is no
+  number (or `CALL_PULSE_SECONDS=0`) no longer breaks the call.
 - **calls:** "@Ben could you /call the plumber?" is for Ben: `/call` after a mention is a
   command only when the mention names one of the app's bots in the conversation.
 

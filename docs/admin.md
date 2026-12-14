@@ -254,21 +254,28 @@ its name greets, its engine answers. When they start the call, AI in Talk
 - **Hearing:** it cuts the person's speech into utterances (voice activity, webrtcvad) and
   writes each down with Whisper on the CPU (faster-whisper, the `small` model in the image),
   in German, Polish or English.
-- **Speaking over it:** a sound while the bot talks pauses it at once and it holds the rest.
-  A sound that ends as noise (under half a second of voice), or that is not `CALL_BARGE_IN_MS`
-  (400 ms, at most 1200) of speech nearly in a row within 1.5 s, lets it go on (`went on: a
-  short sound …`, `went on: no speech …`; `went on: no audio …` when their audio stops coming,
-  a stalled connection), so a cough, a click, a television or a fan costs at
-  most a moment. An utterance ends after 0.8 s of silence; when it ends while the bot holds,
-  the soft tone says it was heard, Whisper writes it down (one pass, in the call's language),
-  and the bot goes on a second later at the latest: a longer "mhm" costs about 1.8 s of
-  silence after it. When the transcript is a question, the rest of the answer it interrupted
-  is dropped (`stopped speaking: speech from <session> after X s, Y s unsaid, parts said
-  1/4`) and the question is written down again (its language found) and answered; a question
-  over a newer answer (the person's second question) leaves that answer alone and is answered
-  after it. No question: a listener's "mhm", "mm-hmm", "okay", "ja, ja", "ach so", "alles
-  klar", "tak", "no tak", "I see" (up to four such words; a "yes" to the bot's own question is
-  an answer), the bot's own words heard back, what Whisper writes for a breath ("Thank you.",
+- **Hearing short answers:** while the bot is quiet (and has been for 0.6 s), a quarter of a
+  second of voice is an utterance: a "Ja", "Nein", "Tak" or "Yes". A short "mhm" or "okay"
+  then is no question, unless the bot asked one. Over the bot, half a second is needed; a
+  shorter sound is noise (`a short sound from <session>: no question`).
+- **Speaking over it:** a sound while the bot talks pauses it at once and it holds the rest;
+  so does speech already going on when the bot begins to talk (it waits for the person, and
+  says "one moment" only when nobody speaks). A sound that ends as noise, or that is not
+  `CALL_BARGE_IN_MS` (400 ms, at most 1200) of speech nearly in a row within 1.5 s, lets it go
+  on (`went on: a short sound …`, `went on: no speech …`; `went on: no audio …` when their
+  audio stops coming, a stalled connection), so a cough, a click, a television or a fan costs
+  at most a moment. An utterance ends after 0.8 s of silence; when it ends while the bot
+  holds, the soft tone says it was heard, Whisper writes it down (one pass, in the call's
+  language), and the bot goes on a second later at the latest: a longer "mhm" costs about 1.8
+  s of silence after it. When the transcript is a question, the rest of the answer it
+  interrupted is dropped (`stopped speaking: speech from <session> after X s, Y s unsaid,
+  parts said 1/4`) and the question is written down again (its language found) and answered;
+  a question over a newer answer (the person's second question), or speech that began before
+  the bot talked, leaves the answer alone, which is said and the question answered after it.
+  No question: a listener's "mhm", "mm-hmm", "okay", "ja, ja", "ach so", "alles klar", "tak",
+  "no tak", "I see" (up to four such words, a word Whisper repeats counted once; a "yes" to
+  the bot's own question is an answer; asked with "?", as in "Alles klar?" or "Ja?", they are
+  questions), the bot's own words heard back, what Whisper writes for a breath ("Thank you.",
   "you", "Danke.": after an answer it is the person's own and is answered) or its other
   inventions (`went on: no question …`). Speech that is not for the bot (someone in the room
   talking to the person) holds it as long as they speak, and is then asked as a question.
@@ -282,30 +289,40 @@ its name greets, its engine answers. When they start the call, AI in Talk
   (a sentence, or sentences of at least 80 characters together), while the browser's echo
   cancellation adapts anew, it is 10 dB higher, and at least 5 dB below what the bot sends.
   `CALL_ECHO_DB=0` turns the guard off. What Whisper writes down that is (nearly) all one
-  stretch of a part the bot played in the last 30 seconds is its own words, no question (not
-  a question with "?", not its greeting). Each `went on` and `stopped speaking` names the
-  level heard and the line; each answer's `said …` line the frames taken for its echo and,
-  once learnt, each person's echo (median and loudest tenth, in dB under the bot).
-  Headphones avoid the echo altogether; a second device of the same person in the call (a
-  phone beside the laptop) has no echo cancellation between them and defeats the guard.
+  stretch of a part the bot played in the last 30 seconds is its own words, no question; with
+  "?" only when it is the end of a question the bot asked ("know more about its history?"),
+  never its greeting. So the person's "Since 1990?" is a question, but a repeat of the bot's
+  own choice ("Berlin oder Bonn?" after "Meinst du Berlin oder Bonn?") is taken for its echo.
+  Each `went on` and `stopped speaking` names the level heard and the line; each answer's
+  `said …` line the frames taken for its echo and, once learnt, each person's echo (median
+  and loudest tenth, in dB under the bot). Headphones avoid the echo altogether.
+- **A second device:** a person in the call on two devices (a phone beside the laptop) is
+  heard twice: the same words from both within a second are asked once (`no question: … the
+  same as from another session`). There is no echo cancellation between the devices, so the
+  bot's voice from one reaches the other's microphone and the guard may not keep it out.
 - **Answering:** each utterance is asked through the OCS API as the person, in the scenario
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
-  other questions. Piper speaks the answer (the call's voice: the language Whisper heard),
-  sentence by sentence: the first is heard while the rest is still being made, the next two
-  are made side by side while one plays. After each answer the log says `said 4/4 parts, gaps
-  0.0 s, late up to 20 ms, 0 frames taken for its echo`: gaps are silence while sentences were
-  still being made (a busy CPU), the lateness how late the audio track was woken at most (late
-  by more than 0.2 s, it skips ahead instead of sending a burst the browser would drop).
+  other questions. The call's language changes with a question of four words or more in
+  another; a shorter one ("Okay, stop") keeps it. Piper speaks the answer (the call's voice),
+  sentence by sentence: the first is made alone and heard while the rest is made, the others
+  three at a time as soon as the one before is queued. After each answer the log says `said
+  4/4 parts, gaps 0.0 s, late up to 20 ms, 0 frames taken for its echo`: gaps are silence while
+  sentences were still being made (a busy CPU), the lateness how late the audio track was
+  woken at most (late by more than 0.2 s, it skips ahead instead of sending a burst the
+  browser would drop).
 - **While it works:** a short soft tone (two rising notes) as soon as the person stops
   speaking, before Whisper writes it down: the question is taken. Without an answer three
   seconds after they stopped (`CALL_THINKING_SECONDS` of the External App) it says "one
-  moment", then plays a quieter single tick every 2.5 seconds (`CALL_PULSE_SECONDS`) until
-  the answer comes, so that a long answer never sounds like a dropped call. `CALL_CUES=0`
-  turns the tones off (the "one moment" stays). The log names, per question, the seconds it
-  took to write it down, to answer it and to say its first word (no text).
+  moment", then plays a quieter single tick every 2.5 seconds (`CALL_PULSE_SECONDS`, at least
+  0.5) until the answer's first words play, so that a long answer never sounds like a dropped
+  call. `CALL_CUES=0` turns the tones off (the "one moment" stays). The log names, per
+  question, the seconds it took to write it down, to answer it and to say its first word (no
+  text).
 - **Ending:** it leaves when the call ends, when nobody else is in it for 20 seconds, or after
-  `CALL_MAX_MINUTES` (30) of the External App, saying so. `CALL_MAX_ACTIVE` (2) calls at once;
+  `CALL_MAX_MINUTES` (30) of the External App, saying so: nothing is said after its goodbye,
+  and it leaves 5 s after the goodbye's length even when the line plays nothing any more. A
+  setting that is no number is taken at its default. `CALL_MAX_ACTIVE` (2) calls at once;
   more ring unanswered. `WHISPER_THREADS` (2) CPU threads for Whisper.
 - **Not joining:** without the secret, without talk_ai_voice installed and enabled, in a
   conversation with more people, for a guest, where none of the app's bots is enabled or none
