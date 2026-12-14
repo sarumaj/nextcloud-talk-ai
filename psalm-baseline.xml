@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="7.25.1@fa29291253217c2c946e56b5dc0db682a51ab2a0">
+<files psalm-version="7.36.0@8988542c167193efdf0ddfa86e0a4db249907c52">
   <file src="app/talk_ai/lib/Ai/Admin.php">
     <InvalidOperand>
       <code><![CDATA[(microtime(true) - $started) * 1000]]></code>
@@ -26,11 +26,19 @@
       <code><![CDATA[$out[$last]['content']]]></code>
     </InvalidOperand>
   </file>
+  <file src="app/talk_ai/lib/Ai/Engine/AntigravityCli.php">
+    <TaintedTimingComparison>
+      <code><![CDATA[$request->session->fingerprint === $fingerprint]]></code>
+    </TaintedTimingComparison>
+  </file>
   <file src="app/talk_ai/lib/Ai/Engine/ClaudeCli.php">
     <InvalidOperand>
       <code><![CDATA[$parts]]></code>
       <code><![CDATA[microtime(true) + $timeout]]></code>
     </InvalidOperand>
+    <TaintedTimingComparison>
+      <code><![CDATA[$request->session->fingerprint === $fingerprint]]></code>
+    </TaintedTimingComparison>
   </file>
   <file src="app/talk_ai/lib/Ai/Engine/CliProcess.php">
     <InvalidOperand>
@@ -343,8 +351,8 @@
       <code><![CDATA[24 + 9.5 * mb_strlen(mb_strimwidth($label, 0, 22, '…'))]]></code>
       <code><![CDATA[250 * cos($angle)]]></code>
       <code><![CDATA[9.5 * mb_strlen(mb_strimwidth($label, 0, 22, '…'))]]></code>
-      <code><![CDATA[abs($v) / $total]]></code>
-      <code><![CDATA[abs($v) / $total]]></code>
+      <code><![CDATA[abs($v) / $total * 100]]></code>
+      <code><![CDATA[abs($v) / $total * 2]]></code>
       <code><![CDATA[abs($x) < 1e-12 ? 1.5 : 1]]></code>
       <code><![CDATA[abs($y) < 1e-12 ? 1.5 : 1]]></code>
       <code><![CDATA[array_sum($t) / 12]]></code>
@@ -427,6 +435,7 @@
       <code><![CDATA[$b + $m]]></code>
       <code><![CDATA[$b - $r]]></code>
       <code><![CDATA[$c / 2]]></code>
+      <code><![CDATA[$c['n'] / $pixels * 100]]></code>
       <code><![CDATA[$d / ($max + $min)]]></code>
       <code><![CDATA[$d / (2 - $max - $min)]]></code>
       <code><![CDATA[$g + $m]]></code>
@@ -983,12 +992,10 @@
     </UndefinedMethod>
   </file>
   <file src="app/talk_ai/lib/Listener/BotInvokeListener.php">
-    <InvalidReturnStatement>
-      <code><![CDATA[preg_replace_callback('/\{([^}]+)\}/', static function (array $m) use ($parameters): string {
-			$parameter = $parameters[trim($m[1])] ?? null;
-			return is_array($parameter) && is_string($parameter['name'] ?? null) ? '@' . $parameter['name'] : $m[0];
-		}, $decoded['message']) ?? $decoded['message']]]></code>
-    </InvalidReturnStatement>
+    <TaintedTimingComparison>
+      <code><![CDATA[$parent->getActorId() === Bots::actorId()]]></code>
+      <code><![CDATA[(string)($activity['object']['inReplyTo']['actor']['id'] ?? $activity['inReplyTo']['actor']['id'] ?? '') === 'bots/' . Bots::actorId()]]></code>
+    </TaintedTimingComparison>
     <UndefinedMethod>
       <code><![CDATA[getMessage]]></code>
     </UndefinedMethod>
@@ -1030,12 +1037,6 @@
     </InvalidArgument>
   </file>
   <file src="app/talk_ai/lib/Service/Conversation.php">
-    <InvalidReturnStatement>
-      <code><![CDATA[array_map(fn (array $f) => array_diff_key($f, ['mtime' => 0]), array_slice($found, 0, $limit))]]></code>
-    </InvalidReturnStatement>
-    <InvalidReturnType>
-      <code><![CDATA[list<array{id: int, path: string, mime: string, size: int}>]]></code>
-    </InvalidReturnType>
     <MissingDependency>
       <code><![CDATA[$this->rootFolder]]></code>
       <code><![CDATA[$this->rootFolder]]></code>
@@ -1044,6 +1045,9 @@
       <code><![CDATA[$this->rootFolder]]></code>
       <code><![CDATA[private]]></code>
     </MissingDependency>
+    <TaintedTimingComparison>
+      <code><![CDATA[$comment->getActorId() === Application::botActorId()]]></code>
+    </TaintedTimingComparison>
     <UndefinedClass>
       <code><![CDATA[\OCA\Talk\Model\Attendee]]></code>
       <code><![CDATA[\OCA\Talk\Model\Attendee]]></code>
