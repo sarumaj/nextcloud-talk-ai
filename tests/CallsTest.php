@@ -278,6 +278,9 @@ class CallsTest extends TestCase {
 		$this->assertSame('📞 Calls here are answered by the default bot again: Claude Main.', $calls->command('room1', 'ewa', '/call default'));
 		$this->assertArrayNotHasKey(Calls::KEY . sha1('room1'), $this->values);
 		$this->assertSame('⚠️ There is no bot named “Siri” in this conversation. Bots here: Claude Main, Gemini.', $calls->command('room1', 'ewa', '/call Siri'));
+		$this->assertNull($calls->command('room1', 'ewa', '@Ben could you /call the plumber?'), 'for a person, not a /call');
+		$this->assertNull($calls->command('room1', 'ewa', '@Siri /call'), 'no bot of the app here by that name');
+		$this->assertSame('⚠️ There is no bot named “Siri” in this conversation. Bots here: –.', $this->service([], true)->command('room1', 'ewa', '/call Siri'));
 	}
 
 	public function testOnlyModeratorsChooseTheCallBot(): void {

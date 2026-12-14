@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** a question asked over an answer stops that answer and only that one: not a newer
+  answer that began while it was judged (the one to the person's earlier question, or to
+  someone else), and also when a newer saying ("one moment") was already queued behind it.
+- **calls:** the bot's own words heard back are one stretch of what it said; a question with
+  "?" is the person's ("Since 1990?", "Fährt der Zug um zehn?" are answered), unless it is
+  the end of the bot's own question. More listener sounds let it go on, also said twice ("ach
+  so", "alles klar", "stimmt", "na ja", "okej", "no tak", "dobra", "jasne", "I see", "got
+  it"); asked with "?" they are questions. A bare "Danke." or "Thank you." after an answer is
+  answered again, and is only a breath while the bot talks.
+- **calls:** the echo level is learnt only while nobody holds the bot, and the guard's line
+  also stays 6 dB over the loudest tenth of the echo; the `said …` line names each person's
+  echo. A question that stopped the bot is written down again with its language found (and
+  kept as first written when that comes back empty).
+- **calls:** when a person's audio stops while they hold the bot (a stalled connection), it
+  goes on after 1.5 s (`went on: no audio …`).
+- **calls:** the bot waits for a person who is still speaking when it begins to talk, and says
+  "one moment" only when nobody speaks; their words are asked after the answer, which is not
+  dropped for them. A short "Ja", "Nein", "Tak" or "Yes" (a quarter of a second) is heard
+  while the bot is quiet, no longer dropped as noise. Nothing is said after the goodbye at the
+  time limit, and the bot leaves on time when its line plays nothing any more. The same words
+  from a person's two devices are asked once. A question shorter than four words no longer
+  changes the call's language. The bot's own question in the middle of a part, heard back, is
+  its echo; words Whisper repeats count once. Ticks go on until the answer's first words
+  play, a question still asked when the call ends is not waited for, and a setting that is no
+  number (or `CALL_PULSE_SECONDS=0`) no longer breaks the call.
+- **calls:** an answer with a part Piper cannot voice ("---", "…", "—" at its end) stopped the
+  bot from answering for the rest of the call, and in the goodbye from leaving at the time
+  limit: such parts are left out or skipped (logged), and a question that fails in any other
+  way is said to have failed and the next one answered. Emoji are not read out, and sentences
+  are not split at "z. B." or "e.g.".
+- **calls:** a person who goes on talking after the bot waited for them keeps the answer they
+  have not heard (also across a cut after 30 s of speech); a short "Ja" over the last moment of
+  the bot's own question is heard. Whisper's subtitle credits are recognised anywhere in a
+  short transcript, and a question that begins with "Napisy" or "Copyright" is asked; a short
+  noise written as "you" is no question; a question heard during the goodbye is not asked; a
+  short request for another language that Whisper is sure of changes it. Settings that are no
+  finite number take their default; `CALL_MAX_MINUTES` is at least 1 and
+  `CALL_ALONE_SECONDS` at least 5.
+- **calls:** "@Ben could you /call the plumber?" is for Ben: `/call` after a mention is a
+  command only when the mention names one of the app's bots in the conversation.
+
 ## 1.4.0 - 2026-12-14
 
 ### Added

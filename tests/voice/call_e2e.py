@@ -4,8 +4,10 @@ server and Janus, Nextcloud's aio-talk image) without a Nextcloud: a caller (an 
 client, as the bot) joins a room and asks a question aloud, spoken by Piper; the bot
 (call.Call with Whisper and Piper, and an ask() that answers a fixed sentence) joins,
 greets, hears the question, answers; the caller records what it hears, and Whisper writes
-it down. It passes when the bot heard the question and the caller heard the greeting and
-the whole answer (its last words: nothing cut off). How to run it: docs/developer.md, "Calls".
+it down. It passes (verdict) when the bot heard the question, said every part of the answer
+(its own log: "said N/N parts", no "stopped speaking"), and the caller heard the greeting and
+the answer's beginning and last sentence: Whisper may misspell a rare word ("Bramdenbogator"),
+so the last word counts when it is close enough. How to run it: docs/developer.md, "Calls".
 
 Settings from the environment: HPB (ws://talk:8081), INTERNAL_SECRET, TURN_SECRET,
 TURN (talk:3478), BACKEND (https://nc.test), WHISPER_DIR, VOICES_DIR."""
@@ -13,13 +15,14 @@ TURN (talk:3478), BACKEND (https://nc.test), WHISPER_DIR, VOICES_DIR."""
 import asyncio
 import base64
 import hashlib
+import difflib
 import hmac
 import json
 import os
 import sys
 import time
 
-sys.path.insert(0, "/opt/exapp")
+sys.path.insert(0, os.environ.get("VOICE_APP", "/opt/exapp"))
 
 import call  # noqa: E402  pylint: disable=wrong-import-position
 import voice  # noqa: E402  pylint: disable=wrong-import-position
@@ -29,11 +32,33 @@ SECRET = os.environ.get("INTERNAL_SECRET", "internalsecret")
 BACKEND = os.environ.get("BACKEND", "https://nc.test")
 ROOM = "e2etest1"
 QUESTION = "Was ist die Hauptstadt von Deutschland?"
-# Five sentences, so that a cut after the first parts fails: the last word must be heard.
+# Five sentences, so that a cut after the first parts fails: the last sentence must be heard.
 ANSWER = ("Die Hauptstadt von Deutschland ist Berlin. Sie liegt im Nordosten des Landes an der Spree. "
           "Seit 1990 ist sie wieder die Hauptstadt des ganzen Landes. Dort sitzen der Bundestag und die Regierung. "
           "Am bekanntesten ist wohl das Brandenburger Tor.")
+LAST_SENTENCE = "am bekanntesten"
 LAST_WORD = "brandenburger"
+
+
+def verdict(asked, heard, log):
+    """Why the call failed, '' when it passed: asked (what the bot asked), heard (what the
+    caller's Whisper wrote down), log (the bot's log lines)."""
+    heard = heard.lower()
+    parts = len(call.sentences(call.spoken(ANSWER)))
+    words = call.words(heard)
+    if not asked or "hauptstadt" not in asked[0].lower():
+        return "the bot did not hear the question"
+    if "hallo anna" not in heard:
+        return "the caller did not hear the greeting"
+    if any(line.startswith("stopped speaking") for line in log):
+        return "the bot stopped speaking"
+    if "said %d/%d parts" % (parts, parts) not in " ".join(log):
+        return "the bot did not say every part of the answer"
+    if "berlin" not in heard or LAST_SENTENCE not in heard:
+        return "the caller did not hear the whole answer"
+    if not any(difflib.SequenceMatcher(None, word, LAST_WORD).ratio() >= 0.6 for word in words[-6:]):
+        return "the caller did not hear the answer's last words"
+    return ""
 
 
 def settings():
@@ -160,6 +185,13 @@ async def main():
     bot = call.Call(ROOM, {"secret": SECRET, "backend": BACKEND, "language": "de", "name": "Anna Example", "bot": "Claude"},
                     ask=ask, transcribe=whisper, speak=voice.pcm, settings=settings)
     bot.hear_internal = True
+    log = []
+
+    def logged(message):
+        log.append(message)
+        print("call %s: %s" % (ROOM[:6], message), flush=True)
+
+    bot.log = logged
     until = time.monotonic() + 100
     listening = asyncio.ensure_future(caller.run(until))
     await asyncio.sleep(2)
@@ -170,10 +202,9 @@ async def main():
     await caller.close()
     heard, _ = whisper(bytes(caller.heard), "de")
     print("caller heard: %r" % heard, flush=True)
-    ok = (bool(asked) and "hauptstadt" in asked[0].lower() and "hallo anna" in heard.lower() and "berlin" in heard.lower()
-          and LAST_WORD in heard.lower())
-    print("PASSED" if ok else "FAILED", flush=True)
-    return 0 if ok else 1
+    why = verdict(asked, heard, log)
+    print("PASSED" if not why else "FAILED: " + why, flush=True)
+    return 0 if not why else 1
 
 
 if __name__ == "__main__":
