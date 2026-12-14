@@ -134,7 +134,9 @@ answer, from whichever bot takes it first. A call is taken by one bot, the conve
 bot: the bot when it is enabled there, else the first enabled further bot (by id), leaving out
 one that does not answer the caller (its people and groups). A moderator chooses another with
 `/call <name>` in the chat (`/call default` goes back; `/call` alone says which one it is),
-kept in the app config as `call_bot_<SHA-1 of the token>`. An edited question is answered
+kept in the app config as `call_bot_<SHA-1 of the token>`. After a mention ("@Gemini /call", in a
+group) it is a command only when the mention names one of the app's bots there; that bot
+answers it. An edited question is answered
 again by the bot that answered it. Scenario overrides (engine, model) apply to the bot only: a
 further bot keeps its engine and takes only a scenario's extra instruction.
 `occ talk_ai:check` lists each bot.
@@ -255,7 +257,8 @@ its name greets, its engine answers. When they start the call, AI in Talk
 - **Speaking over it:** a sound while the bot talks pauses it at once and it holds the rest.
   A sound that ends as noise (under half a second of voice), or that is not `CALL_BARGE_IN_MS`
   (400 ms, at most 1200) of speech nearly in a row within 1.5 s, lets it go on (`went on: a
-  short sound …`, `went on: no speech …`), so a cough, a click, a television or a fan costs at
+  short sound …`, `went on: no speech …`; `went on: no audio …` when their audio stops coming,
+  a stalled connection), so a cough, a click, a television or a fan costs at
   most a moment. An utterance ends after 0.8 s of silence; when it ends while the bot holds,
   the soft tone says it was heard, Whisper writes it down (one pass, in the call's language),
   and the bot goes on a second later at the latest: a longer "mhm" costs about 1.8 s of

@@ -59,7 +59,8 @@ lists what it can do here.
 - **Which bot takes a call**: one bot answers a call. With several of the app's bots in the
   conversation it is the main bot, or the first further bot when the main bot is not there,
   leaving out a bot that does not answer you. `/call` says which one it is; a moderator
-  changes it with `/call Gemini` (the bot's name) and goes back with `/call default`.
+  changes it with `/call Gemini` (the bot's name) and goes back with `/call default`. In a
+  group, "@Gemini /call" asks that bot; a mention of a person before "/call" is no command.
 - **Shortcuts**: `/zusammenfassen` (summary), `/todo`, `/termin …`, `/protokoll`.
 - **A new chat**: "new chat" (or `/new`) and it forgets what was said before, also its
   summary; the messages stay in the chat. In a group, only its moderators can.

@@ -4,16 +4,23 @@
 
 ### Fixed
 
-- **calls:** a question judged late, while the bot had gone on, no longer drops a newer answer
-  (the one to the person's earlier question, or to someone else). The bot's own words heard
-  back are now one stretch of what it said, never a question with "?" ("Since 1990?",
-  "Fährt der Zug um zehn?" are answered). More listener sounds let it go on ("ach so", "alles
-  klar", "stimmt", "na ja", "okej", "no tak", "dobra", "jasne", "I see", "got it"); a bare
-  "Danke." or "Thank you." after an answer is answered again, and is only a breath while the
-  bot talks. The echo level is learnt only while nobody holds the bot, and the guard's line
+- **calls:** a question asked over an answer stops that answer and only that one: not a newer
+  answer that began while it was judged (the one to the person's earlier question, or to
+  someone else), and also when a newer saying ("one moment") was already queued behind it.
+- **calls:** the bot's own words heard back are one stretch of what it said; a question with
+  "?" is the person's ("Since 1990?", "Fährt der Zug um zehn?" are answered), unless it is
+  the end of the bot's own question. More listener sounds let it go on, also said twice ("ach
+  so", "alles klar", "stimmt", "na ja", "okej", "no tak", "dobra", "jasne", "I see", "got
+  it"); asked with "?" they are questions. A bare "Danke." or "Thank you." after an answer is
+  answered again, and is only a breath while the bot talks.
+- **calls:** the echo level is learnt only while nobody holds the bot, and the guard's line
   also stays 6 dB over the loudest tenth of the echo; the `said …` line names each person's
-  echo. A question that stopped the bot is written down again with its language found. A
-  pause after a longer "mhm" is documented as about 1.8 s.
+  echo. A question that stopped the bot is written down again with its language found (and
+  kept as first written when that comes back empty).
+- **calls:** when a person's audio stops while they hold the bot (a stalled connection), it
+  goes on after 1.5 s (`went on: no audio …`).
+- **calls:** "@Ben could you /call the plumber?" is for Ben: `/call` after a mention is a
+  command only when the mention names one of the app's bots in the conversation.
 
 ## 1.4.0 - 2026-12-14
 
