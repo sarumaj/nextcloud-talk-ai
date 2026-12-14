@@ -244,13 +244,28 @@ A person alone with the bot in a conversation (where it answers every message) c
   (HTTPS) and the TURN server (UDP or TCP 3478 by default).
 - **Hearing:** it cuts the person's speech into utterances (voice activity, webrtcvad) and
   writes each down with Whisper on the CPU (faster-whisper, the `small` model in the image),
-  in German, Polish or English. Speaking while the bot talks stops it.
+  in German, Polish or English.
+- **Speaking over it:** a sound while the bot talks pauses it; speech that goes on for
+  `CALL_BARGE_IN_MS` (400 ms) of the External App stops the answer, and the log says `stopped
+  speaking: speech from <session> after X s, Y s unsaid, parts said 1/4`. A shorter sound
+  (a cough, a click, a short "mhm") lets it go on (`went on: a short sound from <session>`).
+  What comes while it talks and is only a listener's "mhm", "okay", "ja" or "tak" is no
+  question. `CALL_BARGE_IN_MS=0`: it never stops for speech.
+- **Its own echo:** the person's microphone also hears the bot from their speakers. While the
+  bot plays, incoming audio more than `CALL_ECHO_DB` (15) dB below what it sends is taken for
+  its echo, not speech (5 dB in the first 0.3 s of each sentence, while the browser's echo
+  cancellation adapts); `0` turns this off. Words heard back that repeat what the bot said in
+  the last 30 seconds are no question either (`no question: … the bot's own words`).
+  Headphones avoid the echo altogether.
 - **Answering:** each utterance is asked through the OCS API as the person, in the scenario
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
   other questions. Piper speaks the answer (the call's voice: the language Whisper heard),
-  sentence by sentence: the first is heard while the rest is still being made, and speaking
-  over it stops the rest.
+  sentence by sentence: the first is heard while the rest is still being made, the next
+  sentence is made while one plays. After each answer the log says `said 4/4 parts, gaps 0.0 s,
+  late up to 20 ms`: gaps are silence while sentences were still being made (a busy CPU), the
+  lateness how late the audio track was woken at most (late by more than 0.2 s, it skips ahead
+  instead of sending a burst the browser would drop).
 - **While it works:** a short soft tone (two rising notes) as soon as the person stops
   speaking, before Whisper writes it down: the question is taken. Without an answer three
   seconds after they stopped (`CALL_THINKING_SECONDS` of the External App) it says "one

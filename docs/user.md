@@ -50,10 +50,12 @@ lists what it can do here.
   and tables are not read out.
 - **Calls**: in a conversation with the bot alone, start a call and it joins after a moment
   and greets you; then just talk. It answers briefly, in your language (German, Polish or
-  English), and stops when you speak while it talks. A long question takes a few seconds ("one
-  moment"). It is a voice only: no tile in the call. Hang up to end; it leaves by itself after
-  the administrator's limit (30 minutes by default). Where the administrator has not set it up,
-  the call rings unanswered as before. What you say goes to the AI as your questions do.
+  English). While it talks, a sound from you (a cough,
+  "mhm") pauses it for a moment and it goes on; when you really speak (about half a second),
+  it stops and listens. A long question takes a few seconds ("one moment"). It is a voice only:
+  no tile in the call. Hang up to end; it leaves by itself after the administrator's limit (30
+  minutes by default). Where the administrator has not set it up, the call rings unanswered as
+  before. What you say goes to the AI as your questions do.
 - **Shortcuts**: `/zusammenfassen` (summary), `/todo`, `/termin …`, `/protokoll`.
 - **A new chat**: "new chat" (or `/new`) and it forgets what was said before, also its
   summary; the messages stay in the chat. In a group, only its moderators can.

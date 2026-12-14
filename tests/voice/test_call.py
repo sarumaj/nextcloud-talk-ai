@@ -56,26 +56,41 @@ class MessagesTest(unittest.TestCase):
 class SegmenterTest(unittest.TestCase):
     FRAME = b"\x00" * call.VAD_FRAME_BYTES
 
-    def feed(self, pattern):
-        """Frames by a pattern of 1 (speech) and 0 (silence); the utterances' lengths in frames."""
+    def feed(self, pattern, confirm_ms=400):
+        """Frames by a pattern of 1 (speech) and 0 (silence); the utterances' lengths in frames,
+        and the rest of what was heard."""
         voiced = iter(pattern)
-        segmenter = call.Segmenter(lambda frame: next(voiced) == "1")
-        ended, began = segmenter.feed(self.FRAME * len(pattern))
-        return [len(u) // call.VAD_FRAME_BYTES for u in ended], began
+        segmenter = call.Segmenter(lambda frame: next(voiced) == "1", confirm_ms)
+        heard = segmenter.feed(self.FRAME * len(pattern))
+        return [len(u) // call.VAD_FRAME_BYTES for u in heard.ended], heard
 
     def test_speech_then_silence_is_one_utterance_with_what_came_before(self):
         silence_to_end = -(-call.Segmenter.END_MS // call.VAD_FRAME_MS)
-        lengths, began = self.feed("0" * 20 + "1" * 30 + "0" * silence_to_end)
-        self.assertTrue(began)
+        lengths, heard = self.feed("0" * 20 + "1" * 30 + "0" * silence_to_end)
+        self.assertTrue(heard.began)
+        self.assertTrue(heard.confirmed)
         self.assertEqual(lengths, [call.Segmenter.PREROLL + 30 - call.Segmenter.START + silence_to_end])
 
     def test_a_click_is_no_utterance(self):
-        self.assertEqual(self.feed("0" * 10 + "1" * 3 + "0" * 60), ([], False))
+        lengths, heard = self.feed("0" * 10 + "1" * 3 + "0" * 60)
+        self.assertEqual((lengths, heard.began, heard.confirmed, heard.noise), ([], False, False, False))
 
-    def test_a_short_sound_is_noise(self):
-        lengths, began = self.feed("1" * 4 + "0" * 40)
-        self.assertTrue(began)
-        self.assertEqual(lengths, [])
+    def test_a_short_sound_begins_but_is_not_confirmed_and_ends_as_noise(self):
+        for frames in (4, 5, 10, 13):  # 120 to 390 ms
+            lengths, heard = self.feed("1" * frames + "0" * 40)
+            self.assertEqual((lengths, heard.began, heard.confirmed, heard.noise), ([], True, False, True), frames)
+
+    def test_420_ms_of_speech_is_confirmed(self):
+        for frames in (14, 20):
+            _, heard = self.feed("1" * frames)
+            self.assertTrue(heard.began and heard.confirmed, frames)
+        _, heard = self.feed("1" * 13)
+        self.assertFalse(heard.confirmed)
+
+    def test_no_barge_in_is_never_confirmed(self):
+        _, heard = self.feed("1" * 60, confirm_ms=0)
+        self.assertTrue(heard.began)
+        self.assertFalse(heard.confirmed)
 
     def test_a_long_speech_is_cut(self):
         frames = call.Segmenter.MAX_SECONDS * 1000 // call.VAD_FRAME_MS + 50
@@ -94,6 +109,39 @@ class SpeechTest(unittest.TestCase):
         speech.say(b"\x01\x00" * 10)
         speech.clear()
         self.assertEqual(speech.frame(), b"\x00\x00" * 960)
+
+    def test_a_pause_keeps_the_rest_and_resume_says_it(self):
+        speech = call.Speech()
+        speech.say(b"\x01\x00" * 960, 0)
+        speech.say(b"\x02\x00" * 960, 0)
+        self.assertEqual(speech.frame(), b"\x01\x00" * 960)
+        speech.pause("anna#1")
+        self.assertEqual(speech.frame(), b"\x00\x00" * 960)
+        self.assertEqual(speech.frame(), b"\x00\x00" * 960)
+        self.assertTrue(speech.speaking())
+        speech.resume("anna#1")
+        self.assertEqual(speech.frame(), b"\x02\x00" * 960)
+        self.assertEqual(speech.parts_started, 2)
+        self.assertEqual(speech.gaps, 0)
+
+    def test_two_pauses_hold_until_both_end(self):
+        speech = call.Speech()
+        speech.say(b"\x01\x00" * 960)
+        speech.pause("anna#1")
+        speech.pause("ben#1")
+        speech.resume("anna#1")
+        self.assertEqual(speech.frame(), b"\x00\x00" * 960)
+        speech.resume("ben#1")
+        self.assertEqual(speech.frame(), b"\x01\x00" * 960)
+
+    def test_silence_while_parts_are_made_is_a_gap(self):
+        speech = call.Speech()
+        speech.pending = True
+        speech.frame()
+        speech.frame()
+        speech.pending = False
+        speech.frame()
+        self.assertEqual(speech.gaps, 2)
 
     def test_what_was_made_before_a_clear_is_not_said(self):
         speech = call.Speech()
@@ -217,7 +265,7 @@ class ThinkingTest(unittest.TestCase):
         names = {pcm: name for name, pcm in bot.cues.items()}
 
         async def question():
-            await bot.utterances.put((b"\x00\x00" * 16000, time.monotonic()))
+            await bot.utterances.put((b"\x00\x00" * 16000, time.monotonic(), {}))
             thinking = asyncio.ensure_future(bot.think())
             while bot.utterances.qsize() or not any(b"Berlin" in pcm for pcm in bot.speech.said):
                 await asyncio.sleep(0.02)
@@ -242,29 +290,157 @@ class ThinkingTest(unittest.TestCase):
         self.assertEqual(said[-2:], ["Berlin.", "It has been the capital since 1990, and before that of Prussia and the German Empire."])
 
     def test_speaking_over_the_answer_stops_the_rest(self):
-        bot_speech, made = [], []
+        class Interrupted(Recorder):
+            def say(self, pcm, generation=None):
+                said = super().say(pcm, generation)
+                if said and pcm == b"Berlin.":
+                    self.clear()  # the person speaks while the first sentence plays
+                return said
+
+        def ask(text):
+            return "Berlin. It has been the capital since 1990, and before that of Prussia and the German Empire."
+
+        original = Recorder
+        globals()["Recorder"] = Interrupted
+        try:
+            self.assertEqual(self.run_question(ask), ["Berlin."])
+        finally:
+            globals()["Recorder"] = original
+
+    def test_the_next_part_is_made_while_one_is_said(self):
+        started = []
 
         def speak(text, language):
-            if made and bot_speech:
-                bot_speech[0].clear()  # the person speaks while the first sentence plays
-            made.append(text)
+            started.append(text)
+            time.sleep(0.1)
             return text.encode()
 
         def ask(text):
             return "Berlin. It has been the capital since 1990, and before that of Prussia and the German Empire."
 
-        original = call.Call.say
+        began = time.monotonic()
+        self.assertEqual(self.run_question(ask, speak)[-1], ask("")[8:])
+        self.assertLess(time.monotonic() - began, 0.35, "the two parts were made side by side")
 
-        async def say(self, text, language):
-            bot_speech[:] = [self.speech]
-            return await original(self, text, language)
+    def test_a_listeners_sound_or_the_bots_own_words_are_no_question(self):
+        transcripts = iter(["Mhm.", "It has been the capital since 1990 and before that", "What about Bonn?"])
+        bot = call.Call("abcdef12", {"secret": "s", "backend": "https://cloud.example", "language": "en"},
+                        lambda text: "Bonn.", lambda pcm, language: (next(transcripts), "en"), lambda text, language: text.encode(), lambda: {})
+        bot.log = lambda message: None
+        bot.said.append((bot.clock(), "It has been the capital since 1990, and before that of Prussia."))
+        during = {"session": "anna", "during": True, "key": None}
 
-        call.Call.say = say
+        async def run():
+            return [await bot.answer(b"", time.monotonic(), during) for _ in range(2)] + [await bot.answer(b"", time.monotonic(), {})]
+
+        answers = asyncio.run(run())
+        self.assertEqual([a[0] for a in answers], ["", "", "Bonn."])
+
+
+class Played:
+    """The bot in a call on a clock of its own: each tick plays 20 ms of its Speech and hears
+    20 ms from the person (Hearing, with a VAD by level), so a whole answer takes no time."""
+
+    def __init__(self, test):
+        self.now = 1000.0
+        self.bot = call.Call("abcdef12", {"secret": "s", "backend": "https://cloud.example", "language": "en"},
+                             None, None, None, lambda: {})
+        self.bot.clock = lambda: self.now
+        self.bot.speech = call.Speech(clock=lambda: self.now)
+        self.bot.cues = {}
+        self.log = []
+        self.bot.log = self.log.append
+        self.hearing = call.Hearing(self.bot, "anna5678", lambda frame: call.rms(frame) > 200)
+        self.played = []
+
+    def tick(self, heard=None):
+        """20 ms: what the bot plays, and what the person's microphone gives (16 kHz PCM)."""
+        self.played.append(self.bot.speech.frame())
+        self.now += 0.02
+        self.hearing.feed(heard if heard is not None else b"\x00\x00" * 320)
+
+
+def voice_like(seconds, seed):
+    """48 kHz PCM that sounds like speech to a VAD by level: noise in syllables of 200 ms."""
+    import numpy as np  # pylint: disable=import-outside-toplevel
+
+    count = int(seconds * call.SAMPLE_RATE)
+    noise = np.random.default_rng(seed).normal(0, 1, count)
+    syllables = 0.55 + 0.45 * np.sin(np.arange(count) / call.SAMPLE_RATE * 2 * np.pi * 5)
+    return (noise * syllables * 5000).clip(-32767, 32767).astype(np.int16).tobytes()
+
+
+def to_16k(pcm48, gain=1.0):
+    import numpy as np  # pylint: disable=import-outside-toplevel
+
+    samples = np.frombuffer(pcm48, dtype=np.int16)[::3].astype(np.float32) * gain
+    return samples.clip(-32767, 32767).astype(np.int16).tobytes()
+
+
+class BargeInTest(unittest.TestCase):
+    """Speaking over the bot: a short sound pauses it and it goes on; speech stops it; its own
+    voice coming back is neither."""
+
+    PARTS = 4
+
+    def answer(self, played):
+        generation = played.bot.speech.generation
+        played.bot.parts = self.PARTS
+        for i in range(self.PARTS):
+            played.bot.speech.say(voice_like(1.0, i), generation)
+        return generation
+
+    def test_a_150_ms_sound_leaves_the_answer_whole(self):
+        played = Played(self)
+        generation = self.answer(played)
+        burst = to_16k(voice_like(0.02, 9), 2.0)
+        for i in range(400):
+            played.tick(burst if 50 <= i < 58 else None)  # 160 ms at 1 s
+            if not played.bot.speech.speaking():
+                break
+        self.assertEqual(played.bot.speech.generation, generation)
+        self.assertEqual(played.bot.speech.parts_started, self.PARTS)
+        self.assertEqual(sum(frame != b"\x00\x00" * 960 for frame in played.played), self.PARTS * 50)
+        self.assertTrue(played.bot.utterances.empty())
+        self.assertTrue(any(line.startswith("went on: a short sound") for line in played.log), played.log)
+
+    def test_speech_over_it_stops_the_rest_and_says_so(self):
+        played = Played(self)
+        generation = self.answer(played)
+        burst = to_16k(voice_like(0.02, 9), 2.0)
+        for i in range(400):
+            played.tick(burst if 50 <= i < 100 else None)  # one second of speech at 1 s
+        self.assertNotEqual(played.bot.speech.generation, generation)
+        self.assertFalse(played.bot.speech.speaking())
+        self.assertEqual(played.bot.utterances.qsize(), 1)
+        stopped = [line for line in played.log if line.startswith("stopped speaking")]
+        self.assertEqual(len(stopped), 1, played.log)
+        self.assertIn("speech from anna56 after 1.4 s", stopped[0])
+        self.assertIn("parts said 2/4", stopped[0])
+
+    def test_its_own_echo_is_not_the_person(self):
+        played = Played(self)
+        generation = self.answer(played)
+        delay = 10  # 200 ms of 20 ms frames
+        for _ in range(400):
+            echo = played.played[-delay] if len(played.played) >= delay else b"\x00\x00" * 960
+            played.tick(to_16k(echo, 0.1))  # -20 dB
+            if not played.bot.speech.speaking() and len(played.played) > self.PARTS * 50 + delay + 60:
+                break
+        self.assertEqual(played.bot.speech.generation, generation)
+        self.assertEqual(played.bot.speech.parts_started, self.PARTS)
+        self.assertTrue(played.bot.utterances.empty(), "no question")
+
+    def test_without_the_guard_the_echo_would_stop_it(self):
+        saved = call.ECHO_DB
+        call.ECHO_DB = 0
         try:
-            self.assertEqual(self.run_question(ask, speak), ["Berlin."])
-            self.assertEqual(len(made), 2)  # the second was made, then not said
+            self.test_its_own_echo_is_not_the_person()
+        except AssertionError:
+            return
         finally:
-            call.Call.say = original
+            call.ECHO_DB = saved
+        self.fail("the test's echo is loud enough to matter")
 
 
 class CallsTest(unittest.TestCase):

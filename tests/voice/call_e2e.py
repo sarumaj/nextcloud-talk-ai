@@ -5,7 +5,7 @@ client, as the bot) joins a room and asks a question aloud, spoken by Piper; the
 (call.Call with Whisper and Piper, and an ask() that answers a fixed sentence) joins,
 greets, hears the question, answers; the caller records what it hears, and Whisper writes
 it down. It passes when the bot heard the question and the caller heard the greeting and
-the answer. How to run it: docs/developer.md, "Calls".
+the whole answer (its last words: nothing cut off). How to run it: docs/developer.md, "Calls".
 
 Settings from the environment: HPB (ws://talk:8081), INTERNAL_SECRET, TURN_SECRET,
 TURN (talk:3478), BACKEND (https://nc.test), WHISPER_DIR, VOICES_DIR."""
@@ -29,7 +29,11 @@ SECRET = os.environ.get("INTERNAL_SECRET", "internalsecret")
 BACKEND = os.environ.get("BACKEND", "https://nc.test")
 ROOM = "e2etest1"
 QUESTION = "Was ist die Hauptstadt von Deutschland?"
-ANSWER = "Die Hauptstadt von Deutschland ist Berlin."
+# Five sentences, so that a cut after the first parts fails: the last word must be heard.
+ANSWER = ("Die Hauptstadt von Deutschland ist Berlin. Sie liegt im Nordosten des Landes an der Spree. "
+          "Seit 1990 ist sie wieder die Hauptstadt des ganzen Landes. Dort sitzen der Bundestag und die Regierung. "
+          "Am bekanntesten ist wohl das Brandenburger Tor.")
+LAST_WORD = "brandenburger"
 
 
 def settings():
@@ -156,7 +160,7 @@ async def main():
     bot = call.Call(ROOM, {"secret": SECRET, "backend": BACKEND, "language": "de", "name": "Anna Example", "bot": "Claude"},
                     ask=ask, transcribe=whisper, speak=voice.pcm, settings=settings)
     bot.hear_internal = True
-    until = time.monotonic() + 75
+    until = time.monotonic() + 100
     listening = asyncio.ensure_future(caller.run(until))
     await asyncio.sleep(2)
     botting = asyncio.ensure_future(bot.run())
@@ -166,7 +170,8 @@ async def main():
     await caller.close()
     heard, _ = whisper(bytes(caller.heard), "de")
     print("caller heard: %r" % heard, flush=True)
-    ok = bool(asked) and "hauptstadt" in asked[0].lower() and "hallo anna" in heard.lower() and "berlin" in heard.lower()
+    ok = (bool(asked) and "hauptstadt" in asked[0].lower() and "hallo anna" in heard.lower() and "berlin" in heard.lower()
+          and LAST_WORD in heard.lower())
     print("PASSED" if ok else "FAILED", flush=True)
     return 0 if ok else 1
 

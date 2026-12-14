@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** the bot's answers in a call were cut off by any sound: a cough, a click, a "mhm"
+  or its own voice coming back through the person's speakers stopped the rest of the answer.
+  A sound now pauses it, and only speech of `CALL_BARGE_IN_MS` (400 ms) stops it; while it
+  plays, audio more than `CALL_ECHO_DB` (15) dB below its own is its echo, and its own words
+  heard back are no question. The next sentence is made while one plays, a late audio track
+  skips ahead instead of sending a burst, and the log names each stop, each answer's parts,
+  gaps and lateness.
+
 ## 1.3.0 - 2026-12-07
 
 ### Added
