@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-14
+
 ### Added
 
 - **calls:** `/call <name>` lets a moderator choose which of the app's bots answers calls in a
