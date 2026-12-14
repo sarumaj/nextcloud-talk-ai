@@ -256,8 +256,11 @@ its name greets, its engine answers. When they start the call, AI in Talk
   in German, Polish or English.
 - **Hearing short answers:** while the bot is quiet (and has been for 0.6 s), a quarter of a
   second of voice is an utterance: a "Ja", "Nein", "Tak" or "Yes". A short "mhm" or "okay"
-  then is no question, unless the bot asked one. Over the bot, half a second is needed; a
-  shorter sound is noise (`a short sound from <session>: no question`).
+  then is no question, unless the bot asked one, nor a short noise Whisper writes as "you" or
+  "Thank you.". Over the bot, half a second is needed (a short sound there pauses it: `went
+  on: a short sound …`), except for a short answer over the last half second of the bot's
+  own question ("Soll ich mehr erzählen?" "Ja."). A sound too short while the bot is quiet
+  is logged once in 10 s (`N short sound(s) from <session>: no question`).
 - **Speaking over it:** a sound while the bot talks pauses it at once and it holds the rest;
   so does speech already going on when the bot begins to talk (it waits for the person, and
   says "one moment" only when nobody speaks). A sound that ends as noise, or that is not
@@ -277,8 +280,12 @@ its name greets, its engine answers. When they start the call, AI in Talk
   the bot's own question is an answer; asked with "?", as in "Alles klar?" or "Ja?", they are
   questions), the bot's own words heard back, what Whisper writes for a breath ("Thank you.",
   "you", "Danke.": after an answer it is the person's own and is answered) or its other
-  inventions (`went on: no question …`). Speech that is not for the bot (someone in the room
-  talking to the person) holds it as long as they speak, and is then asked as a question.
+  inventions, as subtitle credits anywhere in a short transcript ("Mit Untertitel im Auftrag
+  des ZDF") or a bare "Untertitel" or "Copyright" (`went on: no question …`; after the bot,
+  `no question: N characters, <why>`). Speech that is not for the bot (someone in the room
+  talking to the person) holds it as long as they speak, and is then asked as a question; when
+  the bot waited for a person (it began while they spoke), it keeps waiting through their next
+  sentences and a cut after 30 s of speech, and says the answer when they are done.
   `CALL_BARGE_IN_MS=0`: it is never paused nor stopped by speech.
 - **Its own echo:** the person's microphone also hears the bot from their speakers. While the
   bot plays, incoming audio is speech only above the level its own voice comes back at, learnt
@@ -304,13 +311,17 @@ its name greets, its engine answers. When they start the call, AI in Talk
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
   other questions. The call's language changes with a question of four words or more in
-  another; a shorter one ("Okay, stop") keeps it. Piper speaks the answer (the call's voice),
-  sentence by sentence: the first is made alone and heard while the rest is made, the others
-  three at a time as soon as the one before is queued. After each answer the log says `said
-  4/4 parts, gaps 0.0 s, late up to 20 ms, 0 frames taken for its echo`: gaps are silence while
-  sentences were still being made (a busy CPU), the lateness how late the audio track was
-  woken at most (late by more than 0.2 s, it skips ahead instead of sending a burst the
-  browser would drop).
+  another, or a shorter one Whisper is sure of ("Auf Deutsch, bitte"); "Okay, stop" keeps it.
+  Piper speaks the answer (the call's voice), sentence by sentence (not split at "z. B." or
+  "e.g."): the first is made alone and heard while the rest is made, the others three at a
+  time as soon as the one before is queued. What has no word to say (a Markdown rule "---",
+  "…", "—") and emoji are left out; a part Piper cannot voice is skipped (`could not say part
+  2/3: …`), and a question that fails in any other way is said to have failed (`could not
+  answer: …`, `could not write down …`), and the next one is answered. After each answer the
+  log says `said 4/4 parts, gaps 0.0 s, late up to 20 ms, 0 frames taken for its echo`: gaps
+  are silence while sentences were still being made (a busy CPU), the lateness how late the
+  audio track was woken at most (late by more than 0.2 s, it skips ahead instead of sending a
+  burst the browser would drop).
 - **While it works:** a short soft tone (two rising notes) as soon as the person stops
   speaking, before Whisper writes it down: the question is taken. Without an answer three
   seconds after they stopped (`CALL_THINKING_SECONDS` of the External App) it says "one
@@ -322,8 +333,10 @@ its name greets, its engine answers. When they start the call, AI in Talk
 - **Ending:** it leaves when the call ends, when nobody else is in it for 20 seconds, or after
   `CALL_MAX_MINUTES` (30) of the External App, saying so: nothing is said after its goodbye,
   and it leaves 5 s after the goodbye's length even when the line plays nothing any more. A
-  setting that is no number is taken at its default. `CALL_MAX_ACTIVE` (2) calls at once;
-  more ring unanswered. `WHISPER_THREADS` (2) CPU threads for Whisper.
+  setting that is no (finite) number is taken at its default; `CALL_MAX_MINUTES` is at least
+  1, `CALL_ALONE_SECONDS` at least 5. A question heard during the goodbye is not asked.
+  `CALL_MAX_ACTIVE` (2) calls at once; more ring unanswered. `WHISPER_THREADS` (2) CPU threads
+  for Whisper.
 - **Not joining:** without the secret, without talk_ai_voice installed and enabled, in a
   conversation with more people, for a guest, where none of the app's bots is enabled or none
   answers the person, where the bot is switched off, or when the AI may not answer the person:

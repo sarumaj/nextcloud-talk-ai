@@ -29,6 +29,19 @@
   its echo; words Whisper repeats count once. Ticks go on until the answer's first words
   play, a question still asked when the call ends is not waited for, and a setting that is no
   number (or `CALL_PULSE_SECONDS=0`) no longer breaks the call.
+- **calls:** an answer with a part Piper cannot voice ("---", "…", "—" at its end) stopped the
+  bot from answering for the rest of the call, and in the goodbye from leaving at the time
+  limit: such parts are left out or skipped (logged), and a question that fails in any other
+  way is said to have failed and the next one answered. Emoji are not read out, and sentences
+  are not split at "z. B." or "e.g.".
+- **calls:** a person who goes on talking after the bot waited for them keeps the answer they
+  have not heard (also across a cut after 30 s of speech); a short "Ja" over the last moment of
+  the bot's own question is heard. Whisper's subtitle credits are recognised anywhere in a
+  short transcript, and a question that begins with "Napisy" or "Copyright" is asked; a short
+  noise written as "you" is no question; a question heard during the goodbye is not asked; a
+  short request for another language that Whisper is sure of changes it. Settings that are no
+  finite number take their default; `CALL_MAX_MINUTES` is at least 1 and
+  `CALL_ALONE_SECONDS` at least 5.
 - **calls:** "@Ben could you /call the plumber?" is for Ben: `/call` after a mention is a
   command only when the mention names one of the app's bots in the conversation.
 

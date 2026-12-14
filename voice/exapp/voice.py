@@ -88,6 +88,8 @@ def synthesize(text, language):
     """The text spoken in the language's voice, as MP3 (mono, MP3_KBPS)."""
     import lameenc  # pylint: disable=import-outside-toplevel
 
+    if not re.search(r"\w", text):
+        raise ValueError("no word to speak")
     if language not in VOICES:
         language = language_of(text)
     buffer = io.BytesIO()
@@ -108,6 +110,8 @@ def pcm(text, language):
     """The text spoken in the language's voice, as 48 kHz mono 16-bit PCM (for a call)."""
     from call import to_48k  # pylint: disable=import-outside-toplevel
 
+    if not re.search(r"\w", text):
+        return b""  # no word: Piper makes no sound of it (and writes no WAV)
     if language not in VOICES:
         language = language_of(text)
     buffer = io.BytesIO()
