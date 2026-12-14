@@ -331,7 +331,13 @@
         "Empty: everyone. When users or groups are named, the bot answers them alone.": "Leer: alle. Sind Personen oder Gruppen genannt, antwortet der Bot nur ihnen.",
         "Save bot": "Bot speichern",
         "Remove this bot": "Diesen Bot entfernen",
-        "Give the bot an ID first.": "Geben Sie dem Bot zuerst eine ID."
+        "Give the bot an ID first.": "Geben Sie dem Bot zuerst eine ID.",
+        "No bot here answers your calls.": "Hier nimmt kein Bot Ihre Anrufe an.",
+        "%s answers calls in this conversation.": "%s nimmt die Anrufe in dieser Unterhaltung an.",
+        "Only the moderators of this conversation can choose which bot answers calls.": "Nur die Moderatoren dieser Unterhaltung können wählen, welcher Bot Anrufe annimmt.",
+        "Calls here are answered by the default bot again: %s.": "Anrufe hier nimmt wieder der Standard-Bot an: %s.",
+        "There is no bot named “%1$s” in this conversation. Bots here: %2$s.": "In dieser Unterhaltung gibt es keinen Bot namens „%1$s“. Bots hier: %2$s.",
+        "%s answers calls in this conversation from now on.": "%s nimmt ab jetzt die Anrufe in dieser Unterhaltung an."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

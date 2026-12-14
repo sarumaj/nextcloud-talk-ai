@@ -332,6 +332,12 @@ OC.L10N.register(
         "Empty: everyone. When users or groups are named, the bot answers them alone.": "Puste: wszyscy. Gdy podano użytkowników lub grupy, bot odpowiada tylko im.",
         "Save bot": "Zapisz bota",
         "Remove this bot": "Usuń tego bota",
-        "Give the bot an ID first.": "Najpierw podaj ID bota."
+        "Give the bot an ID first.": "Najpierw podaj ID bota.",
+        "No bot here answers your calls.": "Żaden bot nie odbiera tu twoich połączeń.",
+        "%s answers calls in this conversation.": "%s odbiera połączenia w tej rozmowie.",
+        "Only the moderators of this conversation can choose which bot answers calls.": "Tylko moderatorzy tej rozmowy mogą wybrać, który bot odbiera połączenia.",
+        "Calls here are answered by the default bot again: %s.": "Połączenia odbiera tu znowu domyślny bot: %s.",
+        "There is no bot named “%1$s” in this conversation. Bots here: %2$s.": "W tej rozmowie nie ma bota o nazwie „%1$s”. Boty tutaj: %2$s.",
+        "%s answers calls in this conversation from now on.": "Od teraz %s odbiera połączenia w tej rozmowie."
     },
     "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");

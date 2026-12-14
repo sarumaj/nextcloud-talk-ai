@@ -1007,14 +1007,15 @@ def talk_settings(ocs, user, token):
     return ocs("GET", "/ocs/v2.php/apps/spreed/api/v3/signaling/settings?token=" + urllib.parse.quote(token), user=user)
 
 
-def asker(ocs, user, conversation, poll=0.5, timeout=ANSWER_TIMEOUT):
+def asker(ocs, user, conversation, poll=0.5, timeout=ANSWER_TIMEOUT, bot=""):
     """ask(text): the question through AI in Talk's OCS API as the person (scenario "call"),
-    the answer when its ticket is done."""
+    to the bot that took the call (bot: '' the main bot, else a further bot's id), the answer
+    when its ticket is done."""
     import urllib.error  # pylint: disable=import-outside-toplevel
 
     def ask(text):
         try:
-            ticket = ocs("POST", "/ocs/v2.php/apps/talk_ai/api/v1/ask", {"scenario": "call", "conversation": conversation,
+            ticket = ocs("POST", "/ocs/v2.php/apps/talk_ai/api/v1/ask", {"scenario": "call", "conversation": conversation, "bot": bot,
                                                                          "messages": [{"role": "user", "text": text}]}, user=user)
         except urllib.error.HTTPError as e:
             raise AskError("busy" if e.code == 429 else "failed", "ask: HTTP %d" % e.code) from e

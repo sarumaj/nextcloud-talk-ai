@@ -9,6 +9,7 @@ namespace OCA\TalkAi\Listener;
 use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Service\Bot;
 use OCA\TalkAi\Service\Bots;
+use OCA\TalkAi\Service\Calls;
 use OCA\TalkAi\Service\Confirmations;
 use OCA\TalkAi\Service\Conversation;
 use OCA\TalkAi\Service\Dispatcher;
@@ -30,7 +31,8 @@ use Psr\Log\LoggerInterface;
  * people only, never bots, and in a conversation with one person every message;
  * with more, a message that names it ("@Claude …", "Claude, …"), replies to it, or
  * answers its open question (a confirmation, a preview). Without being named it
- * also takes "stop" for the person's running document job.
+ * also takes "stop" for the person's running document job, and "/call" (which bot answers
+ * calls here) from anyone.
  *
  * Reactions: ❌ ✋ 🛑 on a job's status message cancel the job; 👍 👎 on a delivered
  * document are kept as feedback. Edits and deletions of a message it answered: see
@@ -53,6 +55,7 @@ class BotInvokeListener implements IEventListener {
 		private Requests $requests,
 		private LoggerInterface $logger,
 		private Bots $bots,
+		private Calls $calls,
 	) {
 	}
 
@@ -131,6 +134,14 @@ class BotInvokeListener implements IEventListener {
 	public function question(object $event, string $actorId, string $token, int $messageId, string $text, bool $repliesToBot): void {
 		$userId = self::userOf($actorId);
 		if ($token === '' || $userId === '' || $messageId === 0 || trim($text) === '') {
+			return;
+		}
+		// "/call …": answered here at once, by one of the app's bots, in a group too.
+		$call = $this->calls->command($token, $userId, $text);
+		if ($call !== null) {
+			if ($call !== '') {
+				$event->addAnswer($call, $messageId);
+			}
 			return;
 		}
 		$named = self::names($text, $this->bot->name());

@@ -203,10 +203,10 @@ class AskTest(unittest.TestCase):
             requests.append((method, path, body, user))
             return {"id": "t1"} if method == "POST" else next(states)
 
-        ask = call.asker(ocs, "anna", "call-abc-1", poll=0)
+        ask = call.asker(ocs, "anna", "call-abc-1", poll=0, bot="gemini")
         self.assertEqual(ask("Was ist die Hauptstadt?"), "Berlin.")
         self.assertEqual(requests[0], ("POST", "/ocs/v2.php/apps/talk_ai/api/v1/ask",
-                                       {"scenario": "call", "conversation": "call-abc-1",
+                                       {"scenario": "call", "conversation": "call-abc-1", "bot": "gemini",
                                         "messages": [{"role": "user", "text": "Was ist die Hauptstadt?"}]}, "anna"))
         self.assertEqual(requests[1][1], "/ocs/v2.php/apps/talk_ai/api/v1/result/t1")
 

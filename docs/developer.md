@@ -173,18 +173,20 @@ login (a session or an app password) and the header `OCS-APIRequest: true`. Only
 registered with `'ocs' => true` can be asked; the app registers `assistant` (no tools, web
 search where the engine has it). Questions run with the asking person's rights and limits.
 
-| Method and path   | Parameters                                                                                                          | Answer                                                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET status`      |                                                                                                                     | `ready`, `reason`, `provider`, `model`, `images`, `maxImages`, `search`, `documents`, `scenarios` (name → description)                                                             |
-| `POST ask`        | `scenario`, `messages` (`[{role, text}]`, the question last), `conversation`, `images` (`[{type, data}]`), `search` | `202` with `id`; `400` with `error` (see below); `429` when too many questions                                                                                                     |
-| `GET result/{id}` |                                                                                                                     | `state` (`queued`, `running`, `done`, `error`), `text`, `answer`, `usage`, `tools`, `error`; `404` for an unknown or another person's ticket                                       |
-| `POST forget`     | `conversation`, `save`, `summary`                                                                                   | drops a remembered conversation; with `save` first as Markdown in *AI conversations* in the person's files (`saved`: its path), with `summary` with the model's summary at the top |
+| Method and path   | Parameters                                                                                                                 | Answer                                                                                                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET status`      |                                                                                                                            | `ready`, `reason`, `provider`, `model`, `images`, `maxImages`, `search`, `documents`, `scenarios` (name → description)                                                             |
+| `POST ask`        | `scenario`, `messages` (`[{role, text}]`, the question last), `conversation`, `images` (`[{type, data}]`), `search`, `bot` | `202` with `id`; `400` with `error` (see below); `404` `no-bot`, `403` `not-allowed` for `bot`; `429` when too many questions                                                      |
+| `GET result/{id}` |                                                                                                                            | `state` (`queued`, `running`, `done`, `error`), `text`, `answer`, `usage`, `tools`, `error`; `404` for an unknown or another person's ticket                                       |
+| `POST forget`     | `conversation`, `save`, `summary`                                                                                          | drops a remembered conversation; with `save` first as Markdown in *AI conversations* in the person's files (`saved`: its path), with `summary` with the model's summary at the top |
 
 A question gets a ticket at once and is worked out apart (a signed request to the app's own
 `/api/v1/run`, else a background job); results are kept 30 minutes. With `conversation` (a
 token of the client's), only the last message counts: the remembered turns are the history,
 kept 40 turns and 12 hours from the last use (`ai_conversation_turns`,
-`ai_conversation_hours`), words only.
+`ai_conversation_hours`), words only. With `bot` (a further bot's id, one the person may use;
+empty: the main bot) the question is worked out with that bot's engine, model and fallback,
+as the External App does for the bot that took a call.
 
 ```bash
 curl -u ewa:APP-PASSWORD -H 'OCS-APIRequest: true' -H 'Accept: application/json' \

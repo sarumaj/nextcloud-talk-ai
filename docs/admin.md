@@ -130,9 +130,14 @@ occ talk_ai:bot gemini --remove                                    # from Talk a
 
 In a conversation with several of them, people name the one they mean (`@Gemini …`), or reply
 to its message; a question without a name, where no one else is in the conversation, gets one
-answer, from whichever bot takes it first. An edited question is answered again by the bot
-that answered it. Scenario overrides (engine, model) apply to the bot only: a further bot keeps
-its engine and takes only a scenario's extra instruction. `occ talk_ai:check` lists each bot.
+answer, from whichever bot takes it first. A call is taken by one bot, the conversation's call
+bot: the bot when it is enabled there, else the first enabled further bot (by id), leaving out
+one that does not answer the caller (its people and groups). A moderator chooses another with
+`/call <name>` in the chat (`/call default` goes back; `/call` alone says which one it is),
+kept in the app config as `call_bot_<SHA-1 of the token>`. An edited question is answered
+again by the bot that answered it. Scenario overrides (engine, model) apply to the bot only: a
+further bot keeps its engine and takes only a scenario's extra instruction.
+`occ talk_ai:check` lists each bot.
 
 ### Migrating from AI-Hub
 
@@ -229,8 +234,10 @@ can use it as well.
 
 ## Calls
 
-A person alone with the bot in a conversation (where it answers every message) can call it
-(setting `voice_calls`, *Answer calls*, on by default). When they start the call, AI in Talk
+A person alone with the bot in a conversation (where it answers every message; no other
+person, any number of bots) can call it (setting `voice_calls`, *Answer calls*, on by default).
+One of the app's bots takes the call, the conversation's call bot (see "More than one bot"):
+its name greets, its engine answers. When they start the call, AI in Talk
 (`Service\Calls`) asks the External App talk_ai_voice to join; it takes part as a voice:
 
 - **In the call** through Talk's high-performance backend (the signaling server with Janus), as
@@ -277,8 +284,10 @@ A person alone with the bot in a conversation (where it answers every message) c
   `CALL_MAX_MINUTES` (30) of the External App, saying so. `CALL_MAX_ACTIVE` (2) calls at once;
   more ring unanswered. `WHISPER_THREADS` (2) CPU threads for Whisper.
 - **Not joining:** without the secret, without talk_ai_voice installed and enabled, in a
-  conversation with more people, for a guest, where the bot is switched off, or when the AI may
-  not answer the person (logged at info): the call rings as before.
+  conversation with more people, for a guest, where none of the app's bots is enabled or none
+  answers the person, where the bot is switched off, or when the AI may not answer the person:
+  the call rings as before. Where one of the app's bots is enabled, the log says why at info
+  level (`AI bot: not joining the call in <token>: …`).
 - **Resources:** the image grows to about 2 GB (Whisper's model, aiortc); a call takes about
   700 MB of memory (Whisper loaded at the first call and kept), one or two CPUs while it
   transcribes and speaks, and audio of about 50 kbit/s each way.

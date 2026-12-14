@@ -321,7 +321,7 @@ def calls():
                 user = str(params.get("user") or "")
                 return call.Call(
                     token, params,
-                    ask=call.asker(ocs, user, "call-%s-%d" % (token, int(time.time()))),
+                    ask=call.asker(ocs, user, "call-%s-%d" % (token, int(time.time())), bot=str(params.get("bot_id") or "")),
                     transcribe=whisper,
                     speak=pcm,
                     settings=lambda: call.talk_settings(ocs, user, token),

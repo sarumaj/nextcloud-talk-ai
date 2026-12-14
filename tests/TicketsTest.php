@@ -14,6 +14,7 @@ use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\Ai\TicketJob;
 use OCA\TalkAi\Ai\Tickets;
 use OCA\TalkAi\Ai\Turn;
+use OCA\TalkAi\Service\Bots;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -39,7 +40,7 @@ class TicketsTest extends TestCase {
 		return $hub;
 	}
 
-	private function tickets(Hub $hub, FakeHttp $http): Tickets {
+	private function tickets(Hub $hub, FakeHttp $http, ?Bots $bots = null): Tickets {
 		$jobs = $this->createStub(IJobList::class);
 		$jobs->method('add')->willReturnCallback(function ($class, $argument) {
 			$this->queued[] = [$class, $argument];
@@ -51,7 +52,7 @@ class TicketsTest extends TestCase {
 		$crypto = $this->createStub(ICrypto::class);
 		$crypto->method('encrypt')->willReturnCallback(fn ($v) => 'enc:' . $v);
 		$crypto->method('decrypt')->willReturnCallback(fn ($v) => substr($v, 4));
-		return new Tickets($hub, $this->memoryConfig(), $jobs, $http, $urls, $random, new Config($this->memoryConfig(), $crypto));
+		return new Tickets($hub, $this->memoryConfig(), $jobs, $http, $urls, $random, new Config($this->memoryConfig(), $crypto), $bots);
 	}
 
 	public function testATicketIsHandedOffSignedAndItsResultKeptForItsOwner(): void {
@@ -73,6 +74,19 @@ class TicketsTest extends TestCase {
 		$this->assertSame(['done', 'Hello.'], [$result['state'], $result['text']]);
 		$this->assertArrayNotHasKey('messages', $result);
 		$this->assertSame(['state' => 'error', 'error' => 'no-ticket'], $tickets->result('jan', $id), 'another person sees no ticket');
+	}
+
+	public function testATicketForAFurtherBotIsWorkedOutAsThatBot(): void {
+		$bots = new Bots($this->memoryConfig());
+		$bots->set('gemini', ['name' => 'Gemini', 'engine' => 'antigravity-cli']);
+		$asked = fn () => new Turn('as "' . Bots::current() . '"');
+		$tickets = $this->tickets($this->hub(new ScriptEngine([$asked, $asked])), new FakeHttp([[200, '{"taken":true}'], [200, '{"taken":true}']]), $bots);
+		$further = $tickets->ask('ewa', 'assistant', [['role' => 'user', 'text' => 'Hi']], [], 'gemini')['id'];
+		$main = $tickets->ask('ewa', 'assistant', [['role' => 'user', 'text' => 'Hi']])['id'];
+		$tickets->run($further);
+		$this->assertSame('', Bots::current(), 'the request is the main bot\'s again');
+		$tickets->run($main);
+		$this->assertSame(['as "gemini"', 'as ""'], [$tickets->result('ewa', $further)['text'], $tickets->result('ewa', $main)['text']]);
 	}
 
 	public function testAFailedHandOffGoesToABackgroundJobAndRefusalsComeAtOnce(): void {
