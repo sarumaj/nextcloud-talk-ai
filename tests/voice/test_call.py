@@ -356,11 +356,14 @@ class NoQuestionTest(unittest.TestCase):
     def test_a_listeners_sound_is_none_but_a_yes_to_its_question_is(self):
         self.played("It has been the capital since 1990, and before that of Prussia.")
         for text in ["Mhm.", "Okay!", "Ja", "tak", "Uh huh.", "Mm-hmm.", "Mm hmm", "Ja, ja.", "Okay, okay.", "Yeah, yeah.",
-                     "Tak, tak.", "Ah, okay.", "Hmm.", "Achso.", "Genau, genau."]:
+                     "Tak, tak.", "Ah, okay.", "Hmm.", "Achso.", "Genau, genau.", "Ach so.", "Alles klar.", "Stimmt.", "Na ja.",
+                     "Okej, okej.", "No tak.", "Dobra.", "Jasne.", "I see.", "Got it.", "Mmh."]:
             self.assertEqual(self.why(text), "a listener's sound", text)
         for text in ["Thank you.", "you", "Bye.", "Danke.", "Dziękuję."]:
-            self.assertEqual(self.why(text), "nothing said", text)
-        for text in ["Okay, and what about Bonn?", "Ja, aber warum?", "No.", "Thank you, and the weather?"]:
+            self.assertEqual(self.why(text), "a breath", text)
+            self.assertEqual(self.why(text, during=False), "", "said after an answer: the person's own " + text)
+        for text in ["Okay, and what about Bonn?", "Ja, aber warum?", "No.", "Nein.", "Thank you, and the weather?", "Okay, stop.",
+                     "I see nothing.", "Got it wrong?"]:
             self.assertEqual(self.why(text), "", text)
         self.assertEqual(self.why("Mhm.", during=False), "")
         self.played("Shall I tell you more about it?")
@@ -372,6 +375,7 @@ class NoQuestionTest(unittest.TestCase):
         for text in ["the capital of Germany since", "of Germany", "Germany since 1990.", "and before that of Prussia"]:
             self.assertEqual(self.why(text), "the bot's own words", text)
         self.assertEqual(self.why("Germany 1990 Prussia Berlin capital before"), "", "its words, not in its order")
+        self.assertEqual(self.why("Germany."), "", "one word is not enough to tell")
 
     def test_questions_with_its_words_are_questions(self):
         self.played("Berlin is the capital of Germany since 1990, and before that of Prussia.")
@@ -379,6 +383,14 @@ class NoQuestionTest(unittest.TestCase):
             self.assertEqual(self.why(text), "", text)
         self.played("Die Hauptstadt von Deutschland ist Berlin, seit 1990 wieder für das ganze Land.")
         for text in ["Ist das die Hauptstadt?", "Seit wann ist die Hauptstadt von Deutschland Berlin?"]:
+            self.assertEqual(self.why(text), "", text)
+        for part, text in [("The meeting is on Monday at ten.", "Is the meeting on Monday?"),
+                           ("Der Zug fährt um zehn Uhr ab.", "Fährt der Zug um zehn?"),
+                           ("Berlin is the capital of Germany since 1990.", "Since 1990?"),
+                           ("Es kostet hundert Euro im Monat.", "Hundert Euro?"),
+                           ("The meeting is on Monday at ten.", "the meeting on Monday"),  # without "?": a reordering
+                           ("Der Zug fährt um zehn Uhr ab.", "Fährt der Zug um zehn")]:
+            self.played(part)
             self.assertEqual(self.why(text), "", text)
 
     def test_the_greeting_is_not_its_own_words(self):
@@ -559,7 +571,7 @@ class BargeInTest(unittest.TestCase):
         self.assertLess(resumed, 1.2)
         self.assert_whole(played, generation)
 
-    def test_a_450_ms_okay_leaves_the_answer_whole(self):
+    def test_a_confirmed_450_ms_sound_that_ends_as_noise_leaves_the_answer_whole(self):
         played = Played(heard="Okaaay.")
         generation = self.answer(played)
         sound = self.burst(0.46, gain=2.0)
@@ -595,7 +607,7 @@ class BargeInTest(unittest.TestCase):
         self.assertFalse(played.bot.speech.speaking())
         self.assertEqual(played.bot.utterances.qsize(), 1)
         _, _, about = played.bot.utterances.get_nowait()
-        self.assertEqual(about["text"], "What about Bonn?", "written down once")
+        self.assertTrue(about["judged"], "judged a question: written down again with its language found")
         stopped = played.lines("stopped speaking")
         self.assertEqual(len(stopped), 1, played.log)
         self.assertIn("speech from anna56", stopped[0])
@@ -625,16 +637,42 @@ class BargeInTest(unittest.TestCase):
             call.ECHO_DB = saved
         self.assertGreaterEqual(len(played.lines("went on")), 3, played.log)
 
-    def test_hello_over_the_greeting_does_not_teach_the_guard_their_voice(self):
+    def test_the_guard_learns_its_echo_not_the_persons_voice(self):
         played = Played(heard="What about Bonn?")
-        generation = played.bot.speech.generation
-        played.bot.speech.say(voice_like(3.0, 40), generation)  # the greeting: no words kept
-        hallo = self.burst(0.3, gain=1.0, seed=50)
-        self.play(played, lambda i: hallo[i % 15] if 15 <= i < 30 or 60 <= i < 75 else None, echo_gain=0.03, ticks=200)
+        hearing, speech = played.hearing, played.bot.speech
+        speech.say(voice_like(1.5, 40), speech.generation)  # the greeting: no words kept
+        loud = self.burst(0.3, gain=1.0, seed=50)
+        soft = self.burst(0.06, gain=0.24, seed=60)  # how a "Hallo" begins, under the line
+        click = self.burst(0.02, gain=2.0, seed=70)[0]  # single loud frames: no speech begins
+        hallo = soft + loud
+
+        def person(i):
+            if 10 <= i < 10 + len(hallo):
+                return hallo[i - 10]
+            return click if i >= 70 and i % 20 == 0 else None
+
+        async def greet():
+            i = 0
+            while speech.speaking() or i < 10:
+                echo = to_16k(played.played[-10], 0.03) if len(played.played) >= 10 else SILENT_16K
+                sound = person(i)
+                await played.tick(mixed(echo, sound) if sound is not None else echo)
+                i += 1
+            learnt = len(hearing.echo)
+            for _ in range(30):  # the 0.6 s after it: no part plays
+                await played.tick(to_16k(played.played[-10], 0.03))
+            return learnt
+
+        learnt = asyncio.run(greet())
+        self.assertGreater(learnt, 0)
+        self.assertEqual(len(hearing.echo), learnt, "nothing learnt once no part plays")
+        self.assertLess(max(hearing.echo), 0.1, "none of the person's frames learnt (-20 dB at most: the echo is at -30)")
         generation = self.answer(played)
         sound = self.burst(1.0, gain=0.316, seed=20)
-        self.play(played, lambda i: sound[i - 75] if 75 <= i < 125 else None, echo_gain=0.03)
-        self.assertNotEqual(played.bot.speech.generation, generation, played.log)
+        self.play(played, lambda i: sound[i - 150] if 150 <= i < 200 else None, echo_gain=0.03)
+        self.assertIsNotNone(hearing.learnt())
+        self.assertTrue(18 <= hearing.line(played.now - 1) <= 32, hearing.learnt())
+        self.assertNotEqual(speech.generation, generation, "a person 10 dB below the bot is heard")
         self.assertTrue(played.lines("stopped speaking"), played.log)
 
     def test_two_questions_over_an_answer_are_both_answered(self):
@@ -653,7 +691,7 @@ class BargeInTest(unittest.TestCase):
             bot.speech.say(b"\x01\x00" * 960 * 50, generation, "The first answer, long.")
             for key in ("anna#1", "anna#2"):  # the second began before the first was judged
                 bot.speech.pause(key)
-            about = {"session": "anna", "during": True, "generation": generation}
+            about = {"session": "anna", "during": True, "stamp": (generation, bot.speech.answers)}
             bot.judge(b"What is the capital of Germany?", bot.clock(), dict(about, key="anna#1"))
             await asyncio.sleep(0.3)  # its answer is being said, still held by the second
             bot.judge(b"And of France?", bot.clock(), dict(about, key="anna#2"))
@@ -669,6 +707,46 @@ class BargeInTest(unittest.TestCase):
             call.JUDGE_SECONDS = saved
         self.assertIn("Answer to What is the capital of Germany?", played)
         self.assertIn("Answer to And of France?", played)
+
+    def test_a_late_question_leaves_a_newer_answer_alone(self):
+        # The reviewer's race: Anna's sound is judged slowly; meanwhile her answer ends and the
+        # next one (to Ben) begins, at the same generation. The verdict must not cut that one.
+        log = []
+
+        def transcribe(pcm, language, detect=True):
+            time.sleep(0.5)
+            return "And why is that?", language
+
+        bot = call.Call("abcdef12", {"secret": "s", "backend": "b", "language": "en"}, None, transcribe, None, lambda: {})
+        bot.log = log.append
+        bot.cues = {}
+        saved = call.JUDGE_SECONDS
+        call.JUDGE_SECONDS = 0.1
+
+        async def run():
+            speech = bot.speech
+            generation = speech.generation
+            speech.begin()
+            speech.say(b"\x01\x00" * 960 * 5, generation, "Answer one.")
+            speech.pause("anna#1")
+            bot.judge(b"x", bot.clock(), {"session": "anna", "during": True, "key": "anna#1",
+                                          "stamp": (generation, speech.answers)})
+            await asyncio.sleep(0.15)  # going on after JUDGE_SECONDS
+            for _ in range(6):
+                speech.frame()  # answer one said to its end
+            speech.begin()
+            speech.say(b"\x01\x00" * 960 * 50, speech.generation, "Answer to Ben's question.")
+            for _ in range(3):
+                speech.frame()
+            await asyncio.sleep(0.6)  # the verdict on Anna's sound comes: a question
+            return speech.speaking(), speech.generation == generation
+
+        try:
+            self.assertEqual(asyncio.run(run()), (True, True), log)
+        finally:
+            call.JUDGE_SECONDS = saved
+        self.assertEqual([line for line in log if line.startswith("stopped speaking")], [])
+        self.assertEqual(bot.utterances.qsize(), 1, "her question is still answered")
 
     def test_a_person_10_db_below_the_bot_still_stops_it(self):
         for echo_gain in (0.0, 0.03):  # good echo cancellation, or its echo 30 dB down
@@ -697,6 +775,93 @@ class BargeInTest(unittest.TestCase):
             self.assertEqual(played.bot.speech.generation, generation, "the fixed line alone would not hear them")
         finally:
             call.ECHO_LEARN = saved
+
+
+class LooseEndsTest(unittest.TestCase):
+    """The small things around a hold: its tone, its end when audio stops, the keys, the
+    counters, closing, the limit of CALL_BARGE_IN_MS."""
+
+    def bot(self):
+        bot = call.Call("abcdef12", {"secret": "s", "backend": "b", "language": "en"},
+                        lambda text: "You are welcome.", lambda pcm, language, detect=True: ("Danke!", language),
+                        lambda text, language: text.encode(), lambda: {})
+        bot.log = lambda message: None
+        return bot
+
+    def test_the_heard_tone_plays_while_the_bot_is_held(self):
+        bot = self.bot()
+        bot.speech.say(b"\x01\x00" * 960 * 10, 0)
+        bot.speech.pause("anna#1")
+        bot.cue("heard")
+        tone = bot.cues["heard"]
+        self.assertEqual(bot.speech.frame(), tone[:1920], "at once, though held")
+        bot.cue("waiting")
+        self.assertEqual(bot.speech.frame(), tone[1920:3840], "no tick over a held answer")
+
+    def test_a_hold_ends_when_no_more_audio_comes(self):
+        bot = self.bot()
+        bot.speech.say(b"\x01\x00" * 960 * 500, 0)
+        hearing = call.Hearing(bot, "anna5678", lambda frame: True)
+        loud = b"\x10\x27" * 320
+
+        async def run():
+            for _ in range(30):  # 600 ms of speech: confirmed, then the connection stalls
+                hearing.feed(loud)
+            held = bot.speech.held()
+            await asyncio.sleep(call.HOLD_SECONDS + 0.7)
+            return held, bot.speech.held()
+
+        saved = call.ECHO_DB
+        call.ECHO_DB = 0
+        try:
+            self.assertEqual(asyncio.run(run()), (True, False))
+        finally:
+            call.ECHO_DB = saved
+
+    def test_hold_keys_are_unique_per_hearing(self):
+        bot = self.bot()
+        bot.speech.say(b"\x01\x00" * 960 * 500, 0)
+        first, again = (call.Hearing(bot, "anna5678", lambda frame: True) for _ in range(2))
+        for hearing in (first, again):
+            hearing.feed(b"\x10\x27" * 320 * 8)
+        self.assertNotEqual(first.key, again.key, "a new offer of the same session")
+        first.release()
+        self.assertTrue(bot.speech.held(), "the old one lets go of its own hold only")
+
+    def test_a_clear_ends_the_answer(self):
+        speech = call.Speech()
+        speech.begin()
+        speech.say(b"\x01\x00" * 960 * 3, 0)
+        speech.frame()
+        self.assertTrue(speech.answering and speech.in_part)
+        speech.clear()
+        self.assertFalse(speech.answering)
+        self.assertFalse(speech.in_part)
+
+    def test_closing_stops_the_call(self):
+        bot = self.bot()
+        asyncio.run(bot._close())  # pylint: disable=protected-access
+        self.assertTrue(bot.stopped.is_set())
+
+    def test_thanks_after_an_answer_is_answered(self):
+        async def run():
+            return await self.bot().answer(b"", time.monotonic(), {"during": False})
+
+        self.assertEqual(asyncio.run(run())[0], "You are welcome.")
+
+    def test_barge_in_ms_is_capped_below_the_hold(self):
+        import importlib  # pylint: disable=import-outside-toplevel
+
+        os.environ["CALL_BARGE_IN_MS"] = "5000"
+        try:
+            importlib.reload(call)
+            self.assertEqual(call.BARGE_IN_MS, call.MAX_BARGE_IN_MS)
+            self.assertLess(call.BARGE_IN_MS / 1000, call.HOLD_SECONDS)
+            segmenter = call.Segmenter(lambda frame: True)
+            self.assertEqual((segmenter.confirm, segmenter.run.maxlen), (40, 46))
+        finally:
+            del os.environ["CALL_BARGE_IN_MS"]
+            importlib.reload(call)
 
 
 class CallsTest(unittest.TestCase):

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** a question judged late, while the bot had gone on, no longer drops a newer answer
+  (the one to the person's earlier question, or to someone else). The bot's own words heard
+  back are now one stretch of what it said, never a question with "?" ("Since 1990?",
+  "Fährt der Zug um zehn?" are answered). More listener sounds let it go on ("ach so", "alles
+  klar", "stimmt", "na ja", "okej", "no tak", "dobra", "jasne", "I see", "got it"); a bare
+  "Danke." or "Thank you." after an answer is answered again, and is only a breath while the
+  bot talks. The echo level is learnt only while nobody holds the bot, and the guard's line
+  also stays 6 dB over the loudest tenth of the echo; the `said …` line names each person's
+  echo. A question that stopped the bot is written down again with its language found. A
+  pause after a longer "mhm" is documented as about 1.8 s.
+
 ## 1.4.0 - 2026-12-14
 
 ### Added
