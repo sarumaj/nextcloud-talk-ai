@@ -154,13 +154,14 @@ class Calls {
 	 * /call"), else the first enabled); else the answer.
 	 */
 	public function command(string $token, string $userId, string $text): ?string {
-		if (preg_match('#^\s*(?:@"([^"]+)"|@(\S+))?\s*/call(?:\s+(.*?))?\s*$#iu', $text, $m) !== 1) {
+		// Talk hands bots a mention as "@" and the name, spaces and all ("@Claude Main /call").
+		if (preg_match('#^\s*(?:@(.+?)\s+)?/call(?:\s+(.*?))?\s*$#iu', $text, $m) !== 1) {
 			return null;
 		}
-		$wanted = trim($m[3] ?? '', " \t\"'@");
+		$wanted = trim($m[2] ?? '', " \t\"'@");
 		$enabled = $this->enabledBots($token);
 		$named = $this->botNamed($enabled, $wanted);
-		$mentioned = $this->botNamed($enabled, ($m[1] ?? '') !== '' ? $m[1] : ($m[2] ?? ''));
+		$mentioned = $this->botNamed($enabled, trim($m[1] ?? '', '"'));
 		if (Bots::current() !== ($named ?? $mentioned ?? $enabled[0] ?? '')) {
 			return '';
 		}
@@ -181,7 +182,7 @@ class Calls {
 		}
 		if ($named === null) {
 			return '⚠️ ' . $this->texts->t($userId, 'There is no bot named “%1$s” in this conversation. Bots here: %2$s.',
-				[$wanted, implode(', ', array_map(fn (string $id) => $this->bot->nameOf($id), $enabled))]);
+				[$wanted, $enabled === [] ? '–' : implode(', ', array_map(fn (string $id) => $this->bot->nameOf($id), $enabled))]);
 		}
 		$this->appConfig->setValueString(Application::APP_ID, $key, Bots::url($named), lazy: true);
 		return '📞 ' . $this->texts->t($userId, '%s answers calls in this conversation from now on.', [$this->bot->nameOf($named)]);

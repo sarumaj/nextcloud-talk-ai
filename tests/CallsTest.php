@@ -269,6 +269,7 @@ class CallsTest extends TestCase {
 		$this->assertSame('nextcloudapp://talk_ai/gemini', $this->values[Calls::KEY . sha1('room1')]);
 		$this->assertSame('', $calls->command('room1', 'ewa', '/call'), 'the main bot answers that');
 		(new Bots($this->memoryConfig()))->use('');
+		$this->assertSame('📞 Gemini answers calls in this conversation.', $calls->command('room1', 'ewa', '@Claude Main /call'), 'Talk\'s form of a mention');
 		$this->assertSame('📞 Gemini answers calls in this conversation.', $calls->command('room1', 'ewa', '@"Claude Main" /call'));
 		$this->assertSame('', $calls->command('room1', 'ewa', '@Gemini /call'), 'Gemini answers what is asked of it');
 		(new Bots($this->memoryConfig()))->use('gemini');
