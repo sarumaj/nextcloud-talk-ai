@@ -226,8 +226,10 @@ python3 tests/compat/talk_api.py
 image, as above). `tests/voice/call_e2e.py` runs a whole call against Talk's high-performance
 backend without a Nextcloud: the aio-talk image, a caller (an internal client too) that asks
 "Was ist die Hauptstadt von Deutschland?" aloud, and the bot with Whisper, Piper and an `ask()`
-that answers a fixed sentence; it passes when the bot heard the question and the caller heard
-the greeting and the answer (written down by Whisper).
+that answers a fixed five-sentence one; it passes when the bot heard the question, said every
+part of the answer (its own log: `said N/N parts`, no `stopped speaking`), and the caller heard
+the greeting and the answer to its last sentence (written down by Whisper; the last word only
+roughly, as Whisper misspells a rare word).
 
 ```bash
 docker network create callnet
