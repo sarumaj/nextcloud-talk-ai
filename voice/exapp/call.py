@@ -13,9 +13,10 @@ What it does with their audio: the speech is cut into utterances (webrtcvad: voi
 activity), each written down by Whisper on the CPU (faster-whisper, the model in the
 image), asked as the person through AI in Talk's OCS API (the scenario "call": short
 spoken answers; the call is one remembered conversation), and the answer spoken by Piper
-(voice.py) into the call. A sound while it talks pauses it; speech that goes on for
-CALL_BARGE_IN_MS stops it (barge-in), and a short sound (a cough, "mhm") lets it go on. Its
-own voice coming back through the person's microphone is not taken for theirs (Hearing).
+(voice.py) into the call. A sound while it talks pauses it; when the sound turns out to be
+a question, the rest of the answer is dropped (barge-in), else it goes on: a cough, "mhm",
+its own words. Its own voice coming back through the person's microphone is not taken for
+theirs (Hearing).
 Nothing of the call is kept here; the question and answers go where every question to the
 bot goes.
 
@@ -62,19 +63,30 @@ PULSE_SECONDS = float(os.environ.get("CALL_PULSE_SECONDS", "2.5"))
 # Whether the bot plays its tones: one when it has heard a question, ticks while it waits.
 CUES = os.environ.get("CALL_CUES", "1").lower() not in ("0", "false", "no", "off")
 ANSWER_TIMEOUT = float(os.environ.get("CALL_ANSWER_TIMEOUT", "180"))
-# Milliseconds of speech over the bot before it stops its answer (barge-in); a shorter sound
-# only pauses it. 0: the bot never stops for speech.
+# Milliseconds of speech in a row (14 of 16 frames of 30 ms for 400) that hold the bot paused
+# until the utterance is written down; a sound that does not get there within HOLD_SECONDS
+# lets it go on. 0: the bot is never paused nor stopped by speech.
 BARGE_IN_MS = int(os.environ.get("CALL_BARGE_IN_MS", "400"))
-# The echo guard: while the bot plays, what comes in this many dB below what it sends is its
-# own voice coming back, not the person (0: no guard). In the first SETTLE_SECONDS of each part
-# (the browser's echo cancellation still adapting) the margin is SETTLE_DB.
+HOLD_SECONDS = 1.5
+# The echo guard: while the bot plays, what comes in below its own voice coming back is not
+# the person. The level of that echo is learnt per person (ECHO_ABOVE_DB over the loudest
+# tenth of what came in while only the bot spoke); until then CALL_ECHO_DB below what the bot
+# sends (0: no guard). In the first SETTLE_SECONDS of each part (the browser's echo
+# cancellation adapting anew) the line is SETTLE_DB higher, at most SETTLE_CAP_DB below.
 ECHO_DB = float(os.environ.get("CALL_ECHO_DB", "15"))
-SETTLE_DB = 5.0
+ECHO_ABOVE_DB = 6.0
+ECHO_RANGE_DB = (6.0, 40.0)  # the learnt line, in dB below what the bot sends
+ECHO_SAMPLES = 100  # frames of 30 ms the echo level is learnt from (3 s)
+SETTLE_DB = 10.0
+SETTLE_CAP_DB = 5.0
 SETTLE_SECONDS = 0.3
 # How long after the bot's sound its echo can still come back (network, speaker, microphone).
 ECHO_SECONDS = 0.6
-# The bot's own words heard back within this many seconds are no question.
+# The bot's own words heard back within this many seconds are no question: ECHO_RUN words in a
+# row of one part it played, or ECHO_WORDS of its words making up most of what was heard.
 ECHO_WORDS_SECONDS = 30
+ECHO_RUN = 4
+ECHO_WORDS = 6
 # The audio track waking later than this skips ahead instead of sending a burst of frames.
 LATE_SECONDS = 0.2
 # Parts of an answer made ahead of the one playing.
@@ -200,8 +212,9 @@ class Segmenter:
     """Cuts 16 kHz mono PCM into utterances by voice activity (is_speech of 30 ms frames):
     one starts after START voiced frames of the last WINDOW, with PREROLL frames before it,
     and ends after END_MS of silence or at MAX_SECONDS; with less than MIN_SECONDS of voice
-    it was noise (a cough, a door). It is confirmed once it has confirm_ms of voice (0:
-    never)."""
+    it was noise (a cough, a door). It is confirmed once confirm_ms of voice came nearly in a
+    row (all but two of the last confirm_ms + 60 ms; 0: never), not by voice scattered over
+    seconds (a television, a fan)."""
 
     START, WINDOW, PREROLL = 4, 8, 10
     END_MS = 800
@@ -212,6 +225,7 @@ class Segmenter:
         self.is_speech = is_speech
         confirm_ms = BARGE_IN_MS if confirm_ms is None else confirm_ms
         self.confirm = -(-confirm_ms // VAD_FRAME_MS) if confirm_ms > 0 else 0
+        self.run = collections.deque(maxlen=self.confirm + 2 if self.confirm else 1)
         self.buffer = b""
         self.recent = collections.deque(maxlen=self.WINDOW)
         self.before = collections.deque(maxlen=self.PREROLL)
@@ -235,14 +249,17 @@ class Segmenter:
                     self.voiced = sum(self.recent)
                     self.silent = 0
                     self.confirmed = False
+                    self.run.clear()
+                    self.run.extend(self.recent)
                     began = True
                 if self.speech is None:
                     continue
             else:
                 self.speech += frame
                 self.voiced += voiced
+                self.run.append(voiced)
                 self.silent = 0 if voiced else self.silent + VAD_FRAME_MS
-            if self.confirm and not self.confirmed and self.voiced >= self.confirm:
+            if self.confirm and not self.confirmed and sum(self.run) >= self.confirm:
                 self.confirmed = confirmed = True
             if self.silent >= self.END_MS or len(self.speech) >= self.MAX_SECONDS * VAD_RATE * 2:
                 if self.voiced * VAD_FRAME_MS >= self.MIN_SECONDS * 1000:
@@ -284,23 +301,27 @@ class Speech:  # pylint: disable=too-many-instance-attributes
         self.pausers = set()
         self.queued = 0  # bytes queued, ever
         self.sent = 0  # bytes handed out, ever
-        self.starts = collections.deque()  # where the parts begin (in bytes queued)
+        self.starts = collections.deque()  # (where, text) of the parts (in bytes queued)
+        self.played = collections.deque(maxlen=64)  # (time, text) of the parts that began to play
         self.levels = collections.deque(maxlen=int(ECHO_SECONDS * 1000) // 20 + 1)  # (time, level) of what went out
         self.part_started = float("-inf")
         self.parts_started = 0
         self.answer_started = 0.0  # when the answer's first part began to play
         self.pending = False  # parts of the answer still being made
+        self.answering = False  # an answer began and is not yet said to its end
         self.gaps = 0
         self.late = 0.0
+        self.echoes = 0  # frames the echo guard took for the bot's own voice
 
-    def say(self, pcm, generation=None):
+    def say(self, pcm, generation=None, text=None):
         """Queues the PCM; not when it was made for an earlier generation. Whether it was.
-        PCM of a generation is a part of an answer (its start counts)."""
+        PCM of a generation is a part of an answer (its start counts; its text, when given,
+        is kept once it plays, for the echo of its words)."""
         with self.lock:
             if generation is not None and generation != self.generation:
                 return False
             if generation is not None:
-                self.starts.append(self.queued)
+                self.starts.append((self.queued, text))
             self.pcm += pcm
             self.queued += len(pcm)
             return True
@@ -335,8 +356,10 @@ class Speech:  # pylint: disable=too-many-instance-attributes
         """A new answer: its counters from zero."""
         with self.lock:
             self.parts_started = 0
+            self.answering = True
             self.gaps = 0
             self.late = 0.0
+            self.echoes = 0
 
     def lateness(self, seconds):
         with self.lock:
@@ -360,13 +383,17 @@ class Speech:  # pylint: disable=too-many-instance-attributes
                 del self.pcm[:size]
                 if not chunk and self.pending:
                     self.gaps += 1
-                while chunk and self.starts and self.starts[0] < self.sent + len(chunk):
-                    self.starts.popleft()
+                while chunk and self.starts and self.starts[0][0] < self.sent + len(chunk):
+                    _, text = self.starts.popleft()
+                    if text:
+                        self.played.append((now, text))
                     self.part_started = now
                     self.parts_started += 1
                     if self.parts_started == 1:
                         self.answer_started = now
                 self.sent += len(chunk)
+                if chunk and not self.pcm and not self.pending and self.parts_started:
+                    self.answering = False
         level = rms(chunk) if chunk else 0.0
         with self.lock:
             self.levels.append((now, level))
@@ -491,45 +518,107 @@ def spoken(answer):
 
 # --- a call ---
 
-class Hearing:  # pylint: disable=too-few-public-methods
+def decibels(ratio):
+    import math  # pylint: disable=import-outside-toplevel
+
+    return 20 * math.log10(max(ratio, 1e-6))
+
+
+class Hearing:  # pylint: disable=too-many-instance-attributes
     """One person's audio in a call (16 kHz PCM): their utterances go to the call's queue, with
-    what the bot was doing when each began. A sound while the bot talks pauses it; confirmed
-    speech stops it (Call.interrupted); one that ends as noise lets it go on. An utterance that
-    ends while it still holds the bot (CALL_BARGE_IN_MS over MIN_SECONDS) is decided by what it
-    says (Call.answer). While the bot plays, a frame below its own level by the echo guard's
-    margin is its echo, not speech."""
+    whether the bot was talking when each began.
+
+    Speaking over the bot: a sound while it talks pauses it at once (it holds the rest). When
+    the utterance ends, what it says decides (Call.judge): a question drops the rest of the
+    answer (barge-in), anything else (a cough, "mhm", its own words) lets it go on, as does a
+    sound that ends as noise or is not confirmed as speech within HOLD_SECONDS.
+
+    The echo guard: while the bot plays, a frame is speech only above the level its own voice
+    comes back at through this person's microphone, learnt while only the bot spoke."""
 
     def __init__(self, call, session, is_speech):
         self.call = call
         self.session = session
-        self.segmenter = Segmenter(lambda frame: is_speech(frame) and not call.echo(frame))
+        self.is_speech = is_speech
+        self.segmenter = Segmenter(self.voiced)
         self.count = 0
         self.key = None
         self.during = False
         self.holding = False
+        self.held = 0.0
+        self.echo = collections.deque(maxlen=ECHO_SAMPLES)  # incoming/outgoing level while only the bot spoke
+        self.last = (0.0, 0.0)  # (dB of the last voiced frame, dB of the guard's line), below the bot
+
+    def line(self, now):
+        """The guard's line, as a share of the bot's level: below it is the bot's echo."""
+        if len(self.echo) >= ECHO_SAMPLES // 5:
+            import numpy as np  # pylint: disable=import-outside-toplevel
+
+            low, high = ECHO_RANGE_DB
+            learnt = -decibels(float(np.percentile(self.echo, 90))) - ECHO_ABOVE_DB
+            db = min(max(learnt, low), high)
+        else:
+            db = ECHO_DB
+        if now - self.call.speech.part_started < SETTLE_SECONDS:
+            db = max(db - SETTLE_DB, SETTLE_CAP_DB)
+        return db
+
+    def voiced(self, frame):
+        """Whether a 30 ms frame is the person's speech: voiced, and not the bot's echo."""
+        speech = self.is_speech(frame)
+        if ECHO_DB <= 0:
+            return speech
+        now = self.call.clock()
+        sent = self.call.speech.level(now)
+        if sent <= 0:
+            return speech
+        ratio = rms(frame) / sent
+        if self.segmenter.speech is None:
+            self.echo.append(ratio)
+        if not speech:
+            return False
+        line = self.line(now)
+        self.last = (-decibels(ratio), line)
+        if ratio < 10 ** (-line / 20):
+            self.call.speech.echoes += 1
+            return False
+        return True
+
+    def levels(self):
+        return "%.0f dB under the bot, the line at %.0f dB" % self.last
 
     def feed(self, pcm):
         call, speech = self.call, self.call.speech
         heard = self.segmenter.feed(pcm)
+        talking = speech.speaking() or speech.pending
         if heard.began:
             self.count += 1
             self.key = "%s#%d" % (self.session, self.count)
-            talking = speech.speaking() or speech.pending
             self.during = talking or speech.level() > 0
-            self.holding = BARGE_IN_MS > 0 and talking
-            if self.holding:
-                speech.pause(self.key)
-        if heard.confirmed and self.holding:
-            call.interrupted(self.session)
+            self.hold(talking)
+        if heard.confirmed:
+            self.hold(talking)  # also after the hold ran out: it is speech after all
+        if self.holding and not self.segmenter.confirmed and call.clock() - self.held > HOLD_SECONDS:
+            call.log("went on: no speech from %s in %.1f s (%s)" % (self.session[:6], HOLD_SECONDS, self.levels()))
             self.release()
         if heard.noise and self.holding:
-            call.log("went on: a short sound from %s" % self.session[:6])
+            call.log("went on: a short sound from %s (%s)" % (self.session[:6], self.levels()))
             self.release()
         for utterance in heard.ended:
-            call.utterances.put_nowait((utterance, call.clock(), {"session": self.session, "during": self.during,
-                                                                  "key": self.key if self.holding else None}))
-            self.holding = False  # Call.answer lets it go
-            call.cue("heard")
+            about = {"session": self.session, "during": self.during, "levels": self.levels()}
+            if self.holding:
+                about["key"] = self.key
+                self.holding = False  # Call.judge lets it go
+                call.judge(utterance, call.clock(), about)
+            else:
+                call.utterances.put_nowait((utterance, call.clock(), about))
+                call.cue("heard")
+
+    def hold(self, talking):
+        if not self.holding and talking and BARGE_IN_MS > 0:
+            self.holding = True
+            self.held = self.call.clock()
+            self.call.speech.pause(self.key)
 
     def release(self):
         if self.holding:
@@ -562,7 +651,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         self.session = None
         self.clock = time.monotonic
         self.speech = Speech()
-        self.said = collections.deque(maxlen=64)  # (time, part) the bot said lately
+        self.tasks = set()  # the call's own tasks (judging an utterance, reporting an answer)
         self.parts = 0  # parts of the answer being said
         self.config = None
         self.publisher = None
@@ -613,13 +702,16 @@ class Call:  # pylint: disable=too-many-instance-attributes
         self.log("joined")
         tasks = [asyncio.ensure_future(self.receive()), asyncio.ensure_future(self.think()), asyncio.ensure_future(self.watch())]
         name = (" " + self.caller.split()[0]) if self.caller.strip() else ""
-        await self.say(saying("hello", self.language, name=name, bot=self.bot), self.language)
+        await self.say(saying("hello", self.language, name=name, bot=self.bot), self.language, remember=False)
         await self.stopped.wait()
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _close(self):
+        self.speech.clear(resume=True)
+        for task in list(self.tasks):
+            task.cancel()
         for pc in list(self.subscribers.values()) + ([self.publisher] if self.publisher else []):
             try:
                 await pc.close()
@@ -715,41 +807,71 @@ class Call:  # pylint: disable=too-many-instance-attributes
         finally:
             hearing.release()
 
-    def echo(self, frame):
-        """Whether 16 kHz PCM is the bot's own voice coming back: while it plays, quieter by
-        ECHO_DB than what it sent (SETTLE_DB in the first moments of a part)."""
-        if ECHO_DB <= 0:
-            return False
-        now = self.clock()
-        sent = self.speech.level(now)
-        if sent <= 0:
-            return False
-        margin = SETTLE_DB if now - self.speech.part_started < SETTLE_SECONDS else ECHO_DB
-        return rms(frame) < sent * 10 ** (-margin / 20)
-
-    def interrupted(self, session):
+    def interrupted(self, session, levels=""):
         """The person speaks over the bot: the rest of the answer is not said."""
-        if not self.speech.speaking() and not self.speech.pending:
-            return
-        self.log("stopped speaking: speech from %s after %.1f s, %.1f s unsaid, parts said %d/%d"
-                 % (session[:6], max(0.0, self.clock() - self.speech.answer_started), self.speech.unsaid(), self.speech.parts_started, self.parts))
+        if self.speech.answering and (self.speech.speaking() or self.speech.pending):
+            self.log("stopped speaking: speech from %s after %.1f s, %.1f s unsaid, parts said %d/%d%s"
+                     % (session[:6], max(0.0, self.clock() - self.speech.answer_started), self.speech.unsaid(),
+                        self.speech.parts_started, self.parts, " (%s)" % levels if levels else ""))
         self.speech.clear()
 
     def echoed(self, text):
-        """Whether a transcript repeats what the bot said lately (its echo written down)."""
+        """Whether a transcript repeats what the bot played lately (its echo written down):
+        ECHO_RUN words in a row of one part, or ECHO_WORDS of its words that make up most of
+        it. Not the greeting."""
         words = re.findall(r"\w+", text.lower())
-        if len(words) < 3:
-            return False
         now = self.clock()
-        said = set(re.findall(r"\w+", " ".join(part for at, part in self.said if now - at <= ECHO_WORDS_SECONDS).lower()))
-        return sum(word in said for word in words) >= 0.6 * len(words)
+        parts = [re.findall(r"\w+", part.lower()) for at, part in self.speech.played if now - at <= ECHO_WORDS_SECONDS]
+        for part in parts:
+            for start in range(len(words) - ECHO_RUN + 1):
+                run = words[start:start + ECHO_RUN]
+                if any(part[i:i + ECHO_RUN] == run for i in range(len(part) - ECHO_RUN + 1)):
+                    return True
+        said = {word for part in parts for word in part}
+        found = sum(word in said for word in words)
+        return found >= ECHO_WORDS and found >= 0.8 * len(words)
+
+    def not_a_question(self, text, about):
+        """Why a transcript is no question ('' when it is one): Whisper's invention, or, said
+        while the bot talked, a listener's "mhm" (not a "yes" to the bot's own question) or
+        the bot's own words heard back."""
+        if invented(text):
+            return "nothing said"
+        if not about.get("during"):
+            return ""
+        asked = bool(self.speech.played) and self.speech.played[-1][1].rstrip().endswith("?")
+        if backchannel(text) and not asked:
+            return "a listener's sound"
+        return "the bot's own words" if self.echoed(text) else ""
+
+    def judge(self, utterance, ended, about):
+        """An utterance that holds the bot paused: written down at once; a question drops the
+        rest of the answer and is answered, anything else lets the bot go on."""
+        task = asyncio.ensure_future(self._judge(utterance, ended, about))
+        task.set_name("judge")
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def _judge(self, utterance, ended, about):
+        try:
+            text, language = await asyncio.get_running_loop().run_in_executor(None, self.transcribe, utterance, self.language)
+            why = self.not_a_question(text, about)
+            if why:
+                self.log("went on: no question from %s, %d characters, %s" % (about["session"][:6], len(text), why))
+                return
+            self.interrupted(about["session"], about.get("levels", ""))
+            self.cue("heard")
+            await self.utterances.put((utterance, ended, dict(about, text=text, language=language)))
+        finally:
+            self.speech.resume(about["key"])
 
     # Talking.
 
-    async def say(self, text, language):
-        """Says the text, sentence by sentence: the first is heard while the rest is made, the
-        next made while one plays (AHEAD). When the person speaks over it, the rest is not
-        said. When the first was heard (seconds since the monotonic clock's start), or None."""
+    async def say(self, text, language, remember=True):
+        """Says the text, sentence by sentence: the first is heard while the rest is made; then
+        the next AHEAD + 1 are made side by side while one plays. When the person speaks over
+        it, the rest is not said. When the first was heard (seconds since the monotonic
+        clock's start), or None. remember: its words count as its own when heard back."""
         loop = asyncio.get_running_loop()
         generation = self.speech.generation
         parts = sentences(text)
@@ -758,15 +880,15 @@ class Call:  # pylint: disable=too-many-instance-attributes
         self.speech.begin()
         self.parts = len(parts)
         first = None
-        making = [loop.run_in_executor(None, self.speak, part, language) for part in parts[: AHEAD + 1]]
+        making = [loop.run_in_executor(None, self.speak, parts[0], language)]
         try:
             for i, part in enumerate(parts):
                 pcm = await making[i]
-                if i + AHEAD + 1 < len(parts):
-                    making.append(loop.run_in_executor(None, self.speak, parts[i + AHEAD + 1], language))
-                if not self.speech.say(pcm, generation):
+                # The first alone, so that it is heard soon; then side by side.
+                while len(making) < min(len(parts), i + AHEAD + 2):
+                    making.append(loop.run_in_executor(None, self.speak, parts[len(making)], language))
+                if not self.speech.say(pcm, generation, part if remember else None):
                     break
-                self.said.append((self.clock(), part))
                 if first is None:
                     first = self.clock()
                 self.speech.pending = i + 1 < len(parts)
@@ -775,16 +897,20 @@ class Call:  # pylint: disable=too-many-instance-attributes
             for work in making:
                 work.cancel()
         if first is not None:
-            asyncio.ensure_future(self.report(generation))
+            task = asyncio.ensure_future(self.report(generation))
+            self.tasks.add(task)
+            task.add_done_callback(self.tasks.discard)
         return first
 
     async def report(self, generation):
-        """Once the answer is said: its parts, gaps and the track's lateness, in the log."""
-        while self.speech.generation == generation and self.speech.speaking():
+        """Once the answer is said: its parts, gaps, the track's lateness and the frames the
+        echo guard held back, in the log."""
+        while self.speech.generation == generation and self.speech.speaking() and not self.stopped.is_set():
             await asyncio.sleep(0.1)
-        if self.speech.generation == generation:
-            self.log("said %d/%d parts, gaps %.1f s, late up to %d ms"
-                     % (self.speech.parts_started, self.parts, self.speech.gaps * FRAME_SAMPLES / SAMPLE_RATE, self.speech.late * 1000))
+        if self.speech.generation == generation and not self.stopped.is_set():
+            self.log("said %d/%d parts, gaps %.1f s, late up to %d ms, %d frames taken for its echo"
+                     % (self.speech.parts_started, self.parts, self.speech.gaps * FRAME_SAMPLES / SAMPLE_RATE,
+                        self.speech.late * 1000, self.speech.echoes))
 
     def cue(self, name):
         """Plays a tone, unless the bot is speaking (or the tones are off)."""
@@ -822,33 +948,27 @@ class Call:  # pylint: disable=too-many-instance-attributes
 
     async def answer(self, utterance, ended, about=None):
         """(the answer as spoken, its language, the timings for the log) of an utterance and
-        of those that came meanwhile; no answer for Whisper's inventions, nor for what came
-        while the bot talked and is only a listener's "mhm" or its own words heard back. An
-        utterance that still holds the bot (paused) stops it when it is a question, else lets
-        it go on."""
+        of those that came meanwhile; none for what is no question (not_a_question). An
+        utterance judged already (Call.judge) comes written down."""
         loop = asyncio.get_running_loop()
         items = [(utterance, about or {})]
         while not self.utterances.empty():
             more, _, more_about = self.utterances.get_nowait()
             items.append((more, more_about or {}))
-        kept, language = [], None
-        try:
-            for pcm, heard in items:
+        texts, language = [], None
+        for pcm, heard in items:
+            if "text" in heard:
+                text, found = heard["text"], heard.get("language")
+            else:
                 text, found = await loop.run_in_executor(None, self.transcribe, pcm, self.language)
-                why = "" if not heard.get("during") else "a listener's sound" if backchannel(text) else "the bot's own words" if self.echoed(text) else ""
-                if invented(text) or why:
-                    if why:
+                why = self.not_a_question(text, heard)
+                if why:
+                    if why != "nothing said":
                         self.log("no question: %d characters, %s" % (len(text), why))
                     continue
-                kept.append((text, heard))
-                language = language or found
-            if any(heard.get("key") for _, heard in kept):
-                self.interrupted(next(heard["session"] for _, heard in kept if heard.get("key")))
-        finally:
-            for _, heard in items:
-                if heard.get("key"):
-                    self.speech.resume(heard["key"])
-        text = " ".join(text for text, _ in kept).strip()
+            texts.append(text)
+            language = language or found
+        text = " ".join(texts).strip()
         written = self.clock()
         if not text:
             return "", self.language, ""

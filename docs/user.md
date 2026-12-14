@@ -50,9 +50,9 @@ lists what it can do here.
   and tables are not read out.
 - **Calls**: in a conversation with the bot alone (no other person; other bots may be there),
   start a call and it joins after a moment and greets you; then just talk. It answers briefly,
-  in your language (German, Polish or English). While it talks, a sound from you (a cough,
-  "mhm") pauses it for a moment and it goes on; when you really speak (about half a second),
-  it stops and listens. A long question takes a few seconds ("one moment"). It is a voice only:
+  in your language (German, Polish or English). While it talks, any sound from you pauses it
+  at once. When it is a question, it stops and answers that; a cough, a "mhm" or an "okay"
+  and it goes on. A long question takes a few seconds ("one moment"). It is a voice only:
   no tile in the call. Hang up to end; it leaves by itself after the administrator's limit (30
   minutes by default). Where the administrator has not set it up, the call rings unanswered as
   before. What you say goes to the AI as your questions do.
