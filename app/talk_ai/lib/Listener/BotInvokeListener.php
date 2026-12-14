@@ -31,8 +31,8 @@ use Psr\Log\LoggerInterface;
  * people only, never bots, and in a conversation with one person every message;
  * with more, a message that names it ("@Claude …", "Claude, …"), replies to it, or
  * answers its open question (a confirmation, a preview). Without being named it
- * also takes "stop" for the person's running document job, and "/call" (which bot answers
- * calls here) from anyone.
+ * also takes "stop" for the person's running document job, and "/call" from anyone (which
+ * bot answers calls here; choosing it is for moderators).
  *
  * Reactions: ❌ ✋ 🛑 on a job's status message cancel the job; 👍 👎 on a delivered
  * document are kept as feedback. Edits and deletions of a message it answered: see

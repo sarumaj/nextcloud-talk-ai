@@ -14,12 +14,16 @@ use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\Ai\TicketJob;
 use OCA\TalkAi\Ai\Tickets;
 use OCA\TalkAi\Ai\Turn;
+use OCA\TalkAi\Controller\ApiController;
 use OCA\TalkAi\Service\Bots;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\IUser;
+use OCP\IUserSession;
 use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\TestCase;
@@ -87,6 +91,24 @@ class TicketsTest extends TestCase {
 		$this->assertSame('', Bots::current(), 'the request is the main bot\'s again');
 		$tickets->run($main);
 		$this->assertSame(['as "gemini"', 'as ""'], [$tickets->result('ewa', $further)['text'], $tickets->result('ewa', $main)['text']]);
+	}
+
+	public function testTheApiTakesOnlyABotThePersonMayUse(): void {
+		$bots = new Bots($this->memoryConfig());
+		$bots->set('gemini', ['name' => 'Gemini', 'engine' => 'antigravity-cli', 'users' => ['jan']]);
+		$user = $this->createStub(IUser::class);
+		$user->method('getUID')->willReturn('ewa');
+		$session = $this->createStub(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$tickets = $this->createMock(Tickets::class);
+		$tickets->expects($this->once())->method('ask')->with('ewa', 'assistant', $this->anything(), $this->anything(), '')->willReturn(['id' => 't1']);
+		$api = new ApiController('talk_ai', $this->createStub(IRequest::class), $this->hub(new ScriptEngine([])), $tickets, $session, $bots);
+		$messages = [['role' => 'user', 'text' => 'Hi']];
+		foreach (['nope' => 404, '../x' => 404, 'gemini' => 403] as $bot => $status) {
+			$response = $api->ask('assistant', $messages, bot: $bot);
+			$this->assertSame([$status, ['error' => $status === 404 ? 'no-bot' : 'not-allowed']], [$response->getStatus(), $response->getData()], $bot);
+		}
+		$this->assertSame(202, $api->ask('assistant', $messages)->getStatus(), 'the main bot, as before');
 	}
 
 	public function testAFailedHandOffGoesToABackgroundJobAndRefusalsComeAtOnce(): void {

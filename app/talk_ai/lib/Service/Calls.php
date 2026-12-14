@@ -150,22 +150,18 @@ class Calls {
 	 * "/call" in a chat: which bot answers calls here; "/call <name>" makes that bot the call
 	 * bot, "/call default" goes back to the rule (moderators only). Null when the text is no
 	 * such command; '' when another of the app's bots answers it (Talk hands each enabled bot
-	 * the message: the one it names answers, else the first enabled); else the answer.
+	 * the message: the one it names answers, else the one mentioned before it ("@Gemini
+	 * /call"), else the first enabled); else the answer.
 	 */
 	public function command(string $token, string $userId, string $text): ?string {
-		if (preg_match('#^\s*(?:@\S+\s+)?/call(?:\s+(.*?))?\s*$#iu', $text, $m) !== 1) {
+		if (preg_match('#^\s*(?:@"([^"]+)"|@(\S+))?\s*/call(?:\s+(.*?))?\s*$#iu', $text, $m) !== 1) {
 			return null;
 		}
-		$wanted = trim($m[1] ?? '', " \t\"'@");
+		$wanted = trim($m[3] ?? '', " \t\"'@");
 		$enabled = $this->enabledBots($token);
-		$named = null;
-		foreach ($enabled as $id) {
-			if ($wanted !== '' && (mb_strtolower($wanted) === mb_strtolower($this->bot->nameOf($id)) || ($id !== '' && strtolower($wanted) === $id))) {
-				$named = $id;
-				break;
-			}
-		}
-		if (Bots::current() !== ($named ?? $enabled[0] ?? '')) {
+		$named = $this->botNamed($enabled, $wanted);
+		$mentioned = $this->botNamed($enabled, ($m[1] ?? '') !== '' ? $m[1] : ($m[2] ?? ''));
+		if (Bots::current() !== ($named ?? $mentioned ?? $enabled[0] ?? '')) {
 			return '';
 		}
 		if ($wanted === '') {
@@ -178,7 +174,7 @@ class Calls {
 			return '⚠️ ' . $this->texts->t($userId, 'Only the moderators of this conversation can choose which bot answers calls.');
 		}
 		$key = self::KEY . sha1($token);
-		if (in_array(mb_strtolower($wanted), self::DEFAULT, true)) {
+		if ($named === null && in_array(mb_strtolower($wanted), self::DEFAULT, true)) {
 			$this->appConfig->deleteKey(Application::APP_ID, $key);
 			$id = self::choose($enabled, null, fn (string $id) => true);
 			return '📞 ' . $this->texts->t($userId, 'Calls here are answered by the default bot again: %s.', [$id === null ? '–' : $this->bot->nameOf($id)]);
@@ -187,7 +183,7 @@ class Calls {
 			return '⚠️ ' . $this->texts->t($userId, 'There is no bot named “%1$s” in this conversation. Bots here: %2$s.',
 				[$wanted, implode(', ', array_map(fn (string $id) => $this->bot->nameOf($id), $enabled))]);
 		}
-		$this->appConfig->setValueString(Application::APP_ID, $key, Bots::url($named));
+		$this->appConfig->setValueString(Application::APP_ID, $key, Bots::url($named), lazy: true);
 		return '📞 ' . $this->texts->t($userId, '%s answers calls in this conversation from now on.', [$this->bot->nameOf($named)]);
 	}
 
@@ -204,19 +200,33 @@ class Calls {
 
 	/** The call bot a moderator chose for the conversation ("/call <name>"), null for none. */
 	private function callBot(string $token): ?string {
-		$url = $this->appConfig->getValueString(Application::APP_ID, self::KEY . sha1($token), '');
+		$url = $this->appConfig->getValueString(Application::APP_ID, self::KEY . sha1($token), '', lazy: true);
 		return $url === '' ? null : Bots::idOf($url);
 	}
 
+	/**
+	 * The one of these bots a text names (its name in Talk, or a further bot's id), null for none.
+	 *
+	 * @param list<string> $ids
+	 */
+	private function botNamed(array $ids, string $name): ?string {
+		foreach ($ids as $id) {
+			if ($name !== '' && (mb_strtolower($name) === mb_strtolower($this->bot->nameOf($id)) || ($id !== '' && strtolower($name) === $id))) {
+				return $id;
+			}
+		}
+		return null;
+	}
+
 	/** @return list<string> the app's bots enabled in the conversation (Talk's bot settings of it), the main bot ('') first */
-	protected function enabledBots(string $token): array {
+	private function enabledBots(string $token): array {
 		$found = [];
 		try {
 			$states = [];
-			foreach (Server::get('OCA\Talk\Model\BotConversationMapper')->findForToken($token) as $enabled) {
+			foreach ($this->service('OCA\Talk\Model\BotConversationMapper')->findForToken($token) as $enabled) {
 				$states[(int)$enabled->getBotId()] = (int)$enabled->getState();
 			}
-			$servers = Server::get('OCA\Talk\Model\BotServerMapper');
+			$servers = $this->service('OCA\Talk\Model\BotServerMapper');
 			foreach (['', ...array_keys($this->bots->all())] as $id) {
 				try {
 					if (($states[(int)$servers->findByUrl(Bots::url($id))->getId()] ?? 0) === 1) {
@@ -231,13 +241,18 @@ class Calls {
 		return $found;
 	}
 
+	/** A service of the server's (Talk's and AppAPI's, which the app does not require). */
+	protected function service(string $class): object {
+		return Server::get($class);
+	}
+
 	/** Whether AppAPI is there and talk_ai_voice installed and enabled in it. */
-	private function exAppReady(): bool {
+	protected function exAppReady(): bool {
 		if (!class_exists('OCA\AppAPI\PublicFunctions')) {
 			return false;
 		}
 		try {
-			$exApp = Server::get('OCA\AppAPI\PublicFunctions')->getExApp(self::EXAPP);
+			$exApp = $this->service('OCA\AppAPI\PublicFunctions')->getExApp(self::EXAPP);
 		} catch (\Throwable) {
 			return false;
 		}
@@ -247,7 +262,7 @@ class Calls {
 	/** One request to the External App through AppAPI (which signs it): '' when done, else why not. */
 	private function request(string $route, array $params): string {
 		try {
-			$response = Server::get('OCA\AppAPI\PublicFunctions')->exAppRequest(self::EXAPP, $route, null, 'POST', $params,
+			$response = $this->service('OCA\AppAPI\PublicFunctions')->exAppRequest(self::EXAPP, $route, null, 'POST', $params,
 				['timeout' => 10, 'connect_timeout' => 5]);
 		} catch (\Throwable $e) {
 			return $e->getMessage();

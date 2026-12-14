@@ -68,29 +68,191 @@ class CallsTest extends TestCase {
 	}
 
 	/** Calls with these of the app's bots enabled in the conversation, the person a moderator or not. */
-	private function service(array $enabled, bool $moderator): Calls {
+	/** @var list<array{string, array}> the requests to the External App */
+	private array $requests = [];
+	/** @var list<string> the bot each readiness check ran as */
+	private array $checkedAs = [];
+
+	/**
+	 * Calls with Talk and AppAPI faked: the app's bots in Talk (the main bot, Gemini, Claude,
+	 * and another app's bot), these of them enabled in the conversation; the person a
+	 * moderator or not.
+	 *
+	 * @param list<string> $enabled
+	 */
+	private function service(array $enabled, bool $moderator, array $further = ['gemini' => [], 'claude' => []]): Calls {
 		$conversation = $this->createStub(Conversation::class);
 		$conversation->method('room')->willReturn(new \stdClass());
 		$conversation->method('isModerator')->willReturn($moderator);
-		$bot = $this->createStub(Bot::class);
-		$bot->method('nameOf')->willReturnCallback(fn (string $id) => $id === '' ? 'Claude' : ucfirst($id));
+		$conversation->method('numberOfPeople')->willReturn(1);
 		$appConfig = $this->memoryConfig();
+		$this->values['call_internal_secret'] = 's3cret';
 		$bots = new Bots($appConfig);
-		$bots->set('gemini', ['name' => 'Gemini', 'engine' => 'antigravity-cli']);
-		$switches = $this->createStub(Switches::class);
+		foreach ($further as $id => $limits) {
+			$bots->set($id, ['name' => ucfirst($id), 'engine' => 'antigravity-cli'] + $limits);
+		}
+		$bot = $this->createStub(Bot::class);
+		$bot->method('nameOf')->willReturnCallback(fn (string $id) => $id === '' ? 'Claude Main' : ucfirst($id));
+		$bot->method('name')->willReturnCallback(fn () => Bots::current() === '' ? 'Claude Main' : ucfirst(Bots::current()));
 		$hub = $this->createStub(Hub::class);
-		$users = $this->createStub(IUserManager::class);
+		$hub->method('refused')->willReturnCallback(function () {
+			$this->checkedAs[] = Bots::current();
+			return '';
+		});
 		$l10n = $this->createStub(IFactory::class);
+		$l10n->method('getUserLanguage')->willReturn('de');
 		$urls = $this->createStub(IURLGenerator::class);
-		$calls = new class($appConfig, $conversation, $switches, $bot, $hub, $users, $l10n, $urls, new NullLogger(), $bots, new EnglishTexts()) extends Calls {
-			public array $enabled = [];
+		$urls->method('getAbsoluteURL')->willReturn('https://cloud.example/');
+		$talkIds = ['' => 1, 'gemini' => 2, 'claude' => 3];
+		$rows = array_map(fn (string $id) => new class($talkIds[$id]) {
+			public function __construct(
+				private int $id,
+			) {
+			}
 
-			protected function enabledBots(string $token): array {
-				return $this->enabled;
+			public function getBotId(): int {
+				return $this->id;
+			}
+
+			public function getState(): int {
+				return 1;
+			}
+		}, $enabled);
+		$test = $this;
+		$services = [
+			'OCA\Talk\Model\BotConversationMapper' => new class([...$rows, new class() {
+				public function getBotId(): int {
+					return 7; // another app's bot
+				}
+
+				public function getState(): int {
+					return 1;
+				}
+			}]) {
+				public function __construct(
+					private array $rows,
+				) {
+				}
+
+				public function findForToken(string $token): array {
+					return $this->rows;
+				}
+			},
+			'OCA\Talk\Model\BotServerMapper' => new class(array_combine(array_map([Bots::class, 'url'], array_keys($talkIds)), $talkIds)) {
+				public function __construct(
+					private array $ids,
+				) {
+				}
+
+				public function findByUrl(string $url): object {
+					if (!isset($this->ids[$url])) {
+						throw new \RuntimeException('no such bot');
+					}
+					$id = $this->ids[$url];
+					return new class($id) {
+						public function __construct(
+							private int $id,
+						) {
+						}
+
+						public function getId(): int {
+							return $this->id;
+						}
+					};
+				}
+			},
+			'OCA\AppAPI\PublicFunctions' => new class($test) {
+				public function __construct(
+					private CallsTest $test,
+				) {
+				}
+
+				public function exAppRequest(string $app, string $route, ?string $user, string $method, array $params): array {
+					$this->test->requested($route, $params);
+					return ['error' => ''];
+				}
+			},
+		];
+		return new class($appConfig, $conversation, $this->createStub(Switches::class), $bot, $hub, $this->createStub(IUserManager::class), $l10n, $urls, new NullLogger(), $bots, new EnglishTexts(), $services) extends Calls {
+			public function __construct(mixed ...$args) {
+				$this->services = array_pop($args);
+				parent::__construct(...$args);
+			}
+
+			private array $services;
+
+			protected function service(string $class): object {
+				return $this->services[$class];
+			}
+
+			protected function exAppReady(): bool {
+				return true;
 			}
 		};
-		$calls->enabled = $enabled;
-		return $calls;
+	}
+
+	public function requested(string $route, array $params): void {
+		$this->requests[] = [$route, $params];
+	}
+
+	/** A call started by Ewa (a user) in the conversation "room1". */
+	private function start(Calls $calls): void {
+		$attendee = new class() {
+			public function getActorType(): string {
+				return 'users';
+			}
+
+			public function getActorId(): string {
+				return 'ewa';
+			}
+
+			public function getDisplayName(): string {
+				return 'Ewa';
+			}
+		};
+		$calls->started(new class() {
+			public function getToken(): string {
+				return 'room1';
+			}
+		}, new class($attendee) {
+			public function __construct(
+				private object $attendee,
+			) {
+			}
+
+			public function getAttendee(): object {
+				return $this->attendee;
+			}
+		});
+	}
+
+	public function testTheCallBotJoinsAsItselfAndTheRequestIsTheMainBotsAgain(): void {
+		$this->start($this->service(['gemini', 'claude'], false));
+		$this->assertCount(1, $this->requests);
+		[$route, $params] = $this->requests[0];
+		$this->assertSame('/call/join', $route);
+		$this->assertSame(['claude', 'Claude', 'room1', 'ewa', 'de', 's3cret', 'https://cloud.example'],
+			[$params['bot_id'], $params['bot'], $params['token'], $params['user'], $params['language'], $params['secret'], $params['backend']],
+			'the first enabled further bot (by id), with its name');
+		$this->assertSame(['claude'], $this->checkedAs, 'its readiness checked as that bot');
+		$this->assertSame('', Bots::current(), 'the request is the main bot\'s again');
+	}
+
+	public function testTheMainBotTakesTheCallAndTheChosenOneOverridesIt(): void {
+		$calls = $this->service(['gemini', ''], true);
+		$this->start($calls);
+		$this->assertSame('', $this->requests[0][1]['bot_id']);
+		(new Bots($this->memoryConfig()))->use('gemini');
+		$calls->command('room1', 'ewa', '/call Gemini');
+		(new Bots($this->memoryConfig()))->use('');
+		$this->start($calls);
+		$this->assertSame(['gemini', 'Gemini'], [$this->requests[1][1]['bot_id'], $this->requests[1][1]['bot']]);
+	}
+
+	public function testNoBotOfTheAppHereOrNoneForThePersonMeansNoJoin(): void {
+		$this->start($this->service([], false));
+		$this->start($this->service(['claude'], false, ['claude' => ['users' => ['jan']]]));
+		$this->assertSame([], $this->requests);
 	}
 
 	protected function tearDown(): void {
@@ -100,17 +262,21 @@ class CallsTest extends TestCase {
 	public function testAModeratorChoosesTheCallBotAndResetsIt(): void {
 		$calls = $this->service(['', 'gemini'], true);
 		$this->assertNull($calls->command('room1', 'ewa', 'call me later'), 'no command');
-		$this->assertSame('📞 Claude answers calls in this conversation.', $calls->command('room1', 'ewa', '/call'));
+		$this->assertSame('📞 Claude Main answers calls in this conversation.', $calls->command('room1', 'ewa', '/call'));
 		$this->assertSame('', $calls->command('room1', 'ewa', '/call Gemini'), 'the main bot leaves it to Gemini');
 		(new Bots($this->memoryConfig()))->use('gemini');
 		$this->assertSame('📞 Gemini answers calls in this conversation from now on.', $calls->command('room1', 'ewa', '/call gemini'));
 		$this->assertSame('nextcloudapp://talk_ai/gemini', $this->values[Calls::KEY . sha1('room1')]);
 		$this->assertSame('', $calls->command('room1', 'ewa', '/call'), 'the main bot answers that');
 		(new Bots($this->memoryConfig()))->use('');
-		$this->assertSame('📞 Gemini answers calls in this conversation.', $calls->command('room1', 'ewa', '@Claude /call'));
-		$this->assertSame('📞 Calls here are answered by the default bot again: Claude.', $calls->command('room1', 'ewa', '/call default'));
+		$this->assertSame('📞 Gemini answers calls in this conversation.', $calls->command('room1', 'ewa', '@"Claude Main" /call'));
+		$this->assertSame('', $calls->command('room1', 'ewa', '@Gemini /call'), 'Gemini answers what is asked of it');
+		(new Bots($this->memoryConfig()))->use('gemini');
+		$this->assertSame('📞 Gemini answers calls in this conversation.', $calls->command('room1', 'ewa', '@Gemini /call'));
+		(new Bots($this->memoryConfig()))->use('');
+		$this->assertSame('📞 Calls here are answered by the default bot again: Claude Main.', $calls->command('room1', 'ewa', '/call default'));
 		$this->assertArrayNotHasKey(Calls::KEY . sha1('room1'), $this->values);
-		$this->assertSame('⚠️ There is no bot named “Siri” in this conversation. Bots here: Claude, Gemini.', $calls->command('room1', 'ewa', '/call Siri'));
+		$this->assertSame('⚠️ There is no bot named “Siri” in this conversation. Bots here: Claude Main, Gemini.', $calls->command('room1', 'ewa', '/call Siri'));
 	}
 
 	public function testOnlyModeratorsChooseTheCallBot(): void {
