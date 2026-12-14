@@ -51,11 +51,11 @@ lists what it can do here.
 - **Calls**: in a conversation with the bot alone (no other person; other bots may be there),
   start a call and it joins after a moment and greets you; then just talk. It answers briefly,
   in your language (German, Polish or English). While it talks, any sound from you pauses it
-  at once. When it is a question, it stops and answers that; a cough, a "mhm" or an "okay"
-  and it goes on. A long question takes a few seconds ("one moment"). It is a voice only:
-  no tile in the call. Hang up to end; it leaves by itself after the administrator's limit (30
-  minutes by default). Where the administrator has not set it up, the call rings unanswered as
-  before. What you say goes to the AI as your questions do.
+  at once. When it is a question, it stops and answers that; after a cough, a "mhm" or an
+  "okay" it goes on, at most a second later. A long question takes a few seconds ("one
+  moment"). It is a voice only: no tile in the call. Hang up to end; it leaves by itself after
+  the administrator's limit (30 minutes by default). Where the administrator has not set it
+  up, the call rings unanswered as before. What you say goes to the AI as your questions do.
 - **Which bot takes a call**: one bot answers a call. With several of the app's bots in the
   conversation it is the main bot, or the first further bot when the main bot is not there,
   leaving out a bot that does not answer you. `/call` says which one it is; a moderator

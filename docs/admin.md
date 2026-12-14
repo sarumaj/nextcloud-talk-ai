@@ -253,26 +253,33 @@ its name greets, its engine answers. When they start the call, AI in Talk
   writes each down with Whisper on the CPU (faster-whisper, the `small` model in the image),
   in German, Polish or English.
 - **Speaking over it:** a sound while the bot talks pauses it at once and it holds the rest.
-  When the person stops, Whisper writes it down: a question drops the rest of the answer
-  (`stopped speaking: speech from <session> after X s, Y s unsaid, parts said 1/4`) and is
-  answered; anything else lets the bot go on (`went on: …`): a sound that ends as noise, a
-  listener's "mhm", "okay", "ja" or "tak" (a "yes" to the bot's own question is an answer),
-  the bot's own words heard back, or Whisper's inventions. A sound is held as possible speech
-  only when `CALL_BARGE_IN_MS` (400 ms) of it come nearly in a row (all but two 30 ms frames);
-  else the bot goes on after 1.5 seconds (`went on: no speech …`), so a television or a fan
-  does not keep it quiet. `CALL_BARGE_IN_MS=0`: it is never paused nor stopped by speech.
+  A sound that ends as noise (under half a second of voice), or that is not `CALL_BARGE_IN_MS`
+  (400 ms, at most 1200) of speech nearly in a row within 1.5 s, lets it go on (`went on: a
+  short sound …`, `went on: no speech …`), so a cough, a click, a television or a fan costs at
+  most a moment. When an utterance ends while the bot holds, the soft tone says it was heard,
+  Whisper writes it down (one pass, in the call's language), and the bot goes on after a
+  second at the latest; a longer "mhm" so costs about a second of silence. When the transcript
+  is a question, the rest of the answer it interrupted is dropped (`stopped speaking: speech
+  from <session> after X s, Y s unsaid, parts said 1/4`) and the question is answered; a
+  question over a newer answer (the person's second question) leaves that answer alone and is
+  answered after it. No question: a listener's "mhm", "mm-hmm", "okay", "ja, ja", "tak" (up to
+  four such words; a "yes" to the bot's own question is an answer), the bot's own words heard
+  back, or Whisper's inventions ("Thank you.", "you", "Bye.", subtitle credits)
+  (`went on: no question …`). `CALL_BARGE_IN_MS=0`: it is never paused nor stopped by speech.
 - **Its own echo:** the person's microphone also hears the bot from their speakers. While the
   bot plays, incoming audio is speech only above the level its own voice comes back at, learnt
-  per person while only the bot speaks (6 dB over the loudest tenth of that, between 6 and 40
-  dB below what the bot sends). Until it is learnt, the line is `CALL_ECHO_DB` (15) dB below
-  what the bot sends; in the first 0.3 s of each part (a sentence, or sentences of at least 80
-  characters together), while the browser's echo cancellation adapts anew, it is 10 dB higher,
-  at most 5 dB below. `CALL_ECHO_DB=0` turns the guard off. Words heard back are no question
-  either: four in a row of a part the bot played in the last 30 seconds, or six of its words
-  making up most of what was heard (not its greeting). Each `went on` and `stopped speaking`
-  names the level heard and the line; each answer's `said …` line the frames taken for its
-  echo. Headphones avoid the echo altogether; a second device of the same person in the call
-  (a phone beside the laptop) has no echo cancellation between them and defeats the guard.
+  per person from 2 s of a part playing while they are quiet (12 dB over the median, between
+  6 and 40 dB below what the bot sends; not from their speech nor its first frames). Until it
+  is learnt, the line is `CALL_ECHO_DB` (15) dB below what the bot sends; in the first 0.3 s of
+  each part (a sentence, or sentences of at least 80 characters together), while the
+  browser's echo cancellation adapts anew, it is 10 dB higher, and at least 5 dB below what
+  the bot sends. `CALL_ECHO_DB=0` turns the guard off. What Whisper writes down that is
+  (nearly) all runs of two or more words in a row of a part the bot played in the last 30
+  seconds is its own words, no question (not its greeting). Each `went on` and `stopped
+  speaking` names the level heard and the line; each answer's `said …` line the frames taken
+  for its echo. Headphones avoid the echo altogether; a second device of the same person in
+  the call (a phone beside the laptop) has no echo cancellation between them and defeats the
+  guard.
 - **Answering:** each utterance is asked through the OCS API as the person, in the scenario
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
