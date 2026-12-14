@@ -162,6 +162,10 @@ class Calls {
 		$enabled = $this->enabledBots($token);
 		$named = $this->botNamed($enabled, $wanted);
 		$mentioned = $this->botNamed($enabled, trim($m[1] ?? '', '"'));
+		// "@Ben could you /call the plumber?" is for Ben: a mention must be one of these bots.
+		if (($m[1] ?? '') !== '' && $mentioned === null) {
+			return null;
+		}
 		if (Bots::current() !== ($named ?? $mentioned ?? $enabled[0] ?? '')) {
 			return '';
 		}

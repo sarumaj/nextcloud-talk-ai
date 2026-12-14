@@ -52,6 +52,7 @@ class FakeBotEvent extends Event {
 class ListenerTest extends TestCase {
 	private array $dispatched = [];
 	private array $config = [];
+	private ?Calls $calls = null;
 	private ?array $active = null;
 	private array $cancelled = [];
 	private array $feedback = [];
@@ -121,7 +122,7 @@ class ListenerTest extends TestCase {
 			$this->removed[] = $id;
 			return $this->answers;
 		});
-		return new BotInvokeListener($dispatcher, $conversation, $bot, $jobs, $switches, $appConfig, new EnglishTexts(), $requests, new NullLogger(), new Bots($appConfig), $this->createStub(Calls::class));
+		return new BotInvokeListener($dispatcher, $conversation, $bot, $jobs, $switches, $appConfig, new EnglishTexts(), $requests, new NullLogger(), new Bots($appConfig), $this->calls ?? $this->createStub(Calls::class));
 	}
 
 	private static function message(string $text, string $actor = 'users/ewa', int $id = 100, array $extra = []): array {
@@ -221,6 +222,23 @@ class ListenerTest extends TestCase {
 		$this->config['allow_guests'] = 'yes';
 		$this->listener()->handle(new FakeBotEvent(self::message('hello', 'guests/abc', 102)));
 		$this->assertSame('guest:abc', $this->dispatched[0][1]);
+	}
+
+	public function testCallIsAnsweredAtOnceButNotForUnansweredGuestsNorWhereTheBotIsOff(): void {
+		$this->people = 2;
+		$this->calls = $this->createMock(Calls::class);
+		$this->calls->expects($this->once())->method('command')->with('room1', 'ewa', '/call Gemini')->willReturn('📞 Gemini answers calls');
+		$this->listener()->handle($event = new FakeBotEvent(self::message('/call Gemini')));
+		$this->assertSame(['📞 Gemini answers calls'], $event->answers, 'in a group too, without naming the bot');
+		$this->assertSame([], $this->dispatched);
+
+		$this->calls = $this->createMock(Calls::class);
+		$this->calls->expects($this->never())->method('command');
+		$this->listener()->handle($event = new FakeBotEvent(self::message('/call Gemini', 'guests/abc', 101)));
+		$this->people = 1;
+		$this->config['rooms_off'] = '["room1"]';
+		$this->listener()->handle($event = new FakeBotEvent(self::message('/call Gemini', 'users/ewa', 102)));
+		$this->assertStringContainsString('in this conversation', $event->answers[0], 'the usual note where the bot is off');
 	}
 
 	public function testTheEmergencyStopAnswersWithANote(): void {
