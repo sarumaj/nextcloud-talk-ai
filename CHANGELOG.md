@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** a short request for another language said in the call's own language switches
+  ("Sprich Englisch", "Bitte Englisch", "Nein, Englisch!", "Speak German", "Switch to German",
+  "Przejdź na angielski"), and so does a longer one that begins with a request ("Antworte bitte
+  auf Englisch"). A question's verb ("Sprichst du Englisch") does not, nor a name with a
+  negation after it ("Deutsch nicht", "English, no thanks"); a negation set apart by a period
+  is a correction ("No. English!"). A subtitle credit followed by "Tschüs", "Ciao", "Goodbye",
+  "Bis bald" or "See you next time" is an invention.
+
 ## 1.4.2 - 2026-12-15
 
 ### Fixed

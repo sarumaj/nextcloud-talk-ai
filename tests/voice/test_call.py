@@ -226,7 +226,8 @@ class SpeechTest(unittest.TestCase):
                      "BBC", "Funk", "ARD und ZDF", "Und der WDR", "Von der ARD", "Untertitel?!", "Untertitel?…", "Vielen Dank.",
                      "Untertitel im Auftrag des ZDF, 2020. Und was kommt heute?",
                      "Untertitel im Auftrag des ZDF, 2020. Erzähl mir was über Bonn.", "... Danke.", "… Danke schön.", ". Thank you.",
-                     "... Vielen Dank.", "Napisy stworzone przez mojego brata i siostrę w zeszłym roku"]:
+                     "... Vielen Dank.", "Napisy stworzone przez mojego brata i siostrę w zeszłym roku", "Tschüs.", "Ciao!", "Goodbye.",
+                     "See you next time.", "Bis bald.", "Do zobaczenia.", "Danke. Tschüss!", "Thank you. Bye."]:
             self.assertFalse(call.invented(text), text)
         for text in ["Mit Untertitel im Auftrag des ZDF, 2020.", "Untertitelung des ZDF, 2020", "Untertitel des ZDF, 2020",
                      "Copyright WDR 2021", "Untertitel: ZDF 2020", "© BR 2018", "SWR 2020", "Untertitel im Auftrag des ZDF für funk, 2017",
@@ -240,7 +241,10 @@ class SpeechTest(unittest.TestCase):
                      "SWR 2020 SWR 2020", "Untertitel im Auftrag des ZDF für funk 2017 Untertitel im Auftrag des ZDF für funk 2017",
                      "Untertitel im Auftrag des ZDF, 2020. Danke schön.", "Napisy stworzone przez społeczność Amara.org. Dziękuję.",
                      "Untertitel im Auftrag des ZDF, 2020. Tschüss.", "Untertitel im Auftrag des ZDF, 2020. Bis zum nächsten Mal.",
-                     "Thank you for watching. Bye."]:
+                     "Thank you for watching. Bye.", "Napisy stworzone przez społeczność Amara.org. Do zobaczenia.",
+                     "Untertitel im Auftrag des ZDF, 2020. Tschüs.", "Untertitel im Auftrag des ZDF, 2020. Ciao.",
+                     "Thank you for watching. Goodbye.", "Thank you for watching. See you next time.",
+                     "Untertitel im Auftrag des ZDF, 2020. Auf Wiedersehen.", "Untertitel im Auftrag des ZDF, 2020. Bis bald."]:
             self.assertTrue(call.invented(text), text)
 
     def test_sayings_in_the_language_or_english(self):
@@ -1806,6 +1810,23 @@ class LooseEndsTest(unittest.TestCase):
             ("de", "Switch to English", "en", "en"), ("en", "Sprich Deutsch!", "de", "de"), ("en", "Bitte Deutsch.", "de", "de"),
             ("en", "Przejdź na polski", "pl", "pl"), ("de", "Okay, English", "en", "en"), ("de", "No, in English!", "en", "en"),
             ("en", "Nie, po polsku!", "pl", "pl"), ("en", "Nein, Deutsch!", "de", "de"),
+            # In the call's own language, with a request word before the name (R-4f).
+            ("de", "Sprich Englisch", "de", "en"), ("de", "Bitte Englisch", "de", "en"), ("de", "Nein, Englisch!", "de", "en"),
+            ("en", "Speak German", "en", "de"), ("en", "Switch to German", "en", "de"), ("pl", "Przejdź na angielski", "pl", "en"),
+            ("pl", "Na angielski", "pl", "en"), ("de", "No. English!", "de", "en"), ("en", "Nie. Po polsku.", "en", "pl"),
+            # A question's verb is no request; a negation before or after the name blocks it.
+            ("de", "Sprichst du Englisch", "de", "de"), ("en", "Can you German", "en", "en"), ("en", "Do you German", "en", "en"),
+            ("de", "Bitte nicht Englisch", "de", "de"), ("de", "Bitte kein Englisch", "en", "de"), ("de", "Kein Englisch, bitte.", "en", "de"),
+            ("de", "Never in English", "en", "de"), ("en", "No German, please.", "de", "en"), ("en", "Deutsch nicht", "de", "en"),
+            ("en", "Deutsch, nein", "de", "en"), ("de", "English, no thanks", "en", "de"), ("de", "English? No.", "en", "de"),
+            # A statement in the named language switches (the person speaks it); in another, not.
+            ("en", "Deutsch ist schwer", "de", "de"), ("de", "Englisch ist schwer", "de", "de"), ("en", "I like Polish food", "en", "en"),
+            # Longer: a request at the start (C-14); anything else by Whisper's language.
+            ("de", "Antworte bitte auf Englisch", "de", "en"), ("de", "Bitte antworte auf Englisch", "de", "en"),
+            ("en", "Please answer in German", "en", "de"), ("en", "Odpowiadaj po polsku od teraz", "en", "pl"),
+            ("de", "Sprechen Sie bitte Englisch", "de", "en"), ("de", "Antworte bitte nicht auf Englisch", "de", "de"),
+            ("de", "Ich lerne auf Englisch", "de", "de"), ("de", "Kannst du auf Englisch antworten", "de", "de"),
+            ("de", "Can you speak English with me", "en", "en"),
         ]
         for language, text, found, after in rows:
             self.assertEqual(heard(text, found, language), after, (language, text, found))
