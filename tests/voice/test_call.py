@@ -1827,6 +1827,32 @@ class LooseEndsTest(unittest.TestCase):
             ("de", "Sprechen Sie bitte Englisch", "de", "en"), ("de", "Antworte bitte nicht auf Englisch", "de", "de"),
             ("de", "Ich lerne auf Englisch", "de", "de"), ("de", "Kannst du auf Englisch antworten", "de", "de"),
             ("de", "Can you speak English with me", "en", "en"),
+            ("de", "Antworte bitte ab jetzt immer auf Englisch", "de", "en"), ("de", "Rede bitte mit uns auf Englisch", "de", "en"),
+            ("de", "Wechsle bitte jetzt auf Englisch", "de", "en"), ("de", "Antwortet bitte alle auf Englisch", "de", "en"),
+            ("en", "Reply in German from now on", "en", "de"), ("en", "Respond in German from now on", "en", "de"),
+            ("en", "Talk to me in German please", "en", "de"), ("en", "Continue in German from now on", "en", "de"),
+            ("en", "Switch to German from now on", "en", "de"), ("pl", "Mów do nas po angielsku proszę", "pl", "en"),
+            ("pl", "Przejdźmy teraz na angielski proszę", "pl", "en"), ("en", "Mówmy teraz po polsku proszę", "en", "pl"),
+            ("de", "Odpowiedz mi po angielsku proszę", "de", "en"),
+            ("de", "Antworte bitte auf Englisch, weil meine Oma heute zu Besuch kommt", "de", "de"),
+            # A negation blocks only its own name: a contrast or a reason still asks (P-1).
+            ("en", "Deutsch, nicht Englisch!", "de", "de"), ("de", "English, not German.", "en", "en"),
+            ("en", "Polski, nie angielski", "pl", "pl"), ("de", "Sprich Englisch, nicht Deutsch.", "de", "en"),
+            ("de", "Sprich Englisch, sie versteht kein Deutsch.", "de", "en"), ("en", "Answer in German, not English.", "en", "de"),
+            ("pl", "Mów po angielsku, ona nie rozumie", "pl", "en"), ("pl", "Odpowiadaj po angielsku, nie po polsku", "pl", "en"),
+            ("en", "Polsku nie umiem", "pl", "en"),
+            # Words that ask only in their place: a statement stays (P-2).
+            ("en", "We speak Polish.", "en", "en"), ("en", "I speak German.", "en", "en"), ("en", "Talk to German people.", "en", "en"),
+            ("de", "Na Englisch natürlich.", "de", "de"), ("de", "Na Englisch halt", "de", "de"), ("pl", "Idę na angielski", "pl", "pl"),
+            ("en", "Off to German", "en", "en"), ("en", "Welcome to Polish", "en", "en"),
+            ("en", "Speak to German customers politely", "en", "en"), ("en", "Reply to Polish emails quickly", "en", "en"),
+            ("de", "Bitte Englisch lernen", "de", "de"), ("en", "Twitch to German.", "en", "de"),
+            # Corrections need "nein", "no" or "nie" and a mark; hesitation dots are none (C-20, C-21).
+            ("de", "Nein Englisch", "de", "de"), ("de", "Nie wieder Englisch!", "de", "de"), ("de", "Bitte sprich Englisch", "de", "en"),
+            ("en", "Please speak German", "en", "de"), ("de", "Okay, Englisch", "de", "de"), ("de", "Nein! Englisch!", "de", "en"),
+            ("de", "Nicht... auf Englisch!", "de", "de"), ("de", "Kein... Englisch, bitte", "en", "de"),
+            ("de", "Not... in English", "en", "de"), ("de", "Never... English", "en", "de"), ("en", "Nie... po polsku", "pl", "en"),
+            ("de", "Nicht… auf Englisch!", "de", "de"), ("en", "German, not English", "en", "de"), ("de", "Englisch, nicht Deutsch", "de", "en"),
         ]
         for language, text, found, after in rows:
             self.assertEqual(heard(text, found, language), after, (language, text, found))
