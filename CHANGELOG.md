@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.2 - 2026-12-15
+
 ### Fixed
 
 - **calls:** a question right after the person's own "mhm" or cough over the answer (while
