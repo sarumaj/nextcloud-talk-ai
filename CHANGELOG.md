@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** a short request for another language said in the call's own language switches
+  ("Sprich Englisch", "Bitte Englisch", "Nein, Englisch!", "Speak German", "Switch to German",
+  "Przejdź na angielski"), and so does a longer one that begins with a request ("Antworte bitte
+  auf Englisch"). A question's verb ("Sprichst du Englisch") does not, nor a name with a
+  negation after it ("Deutsch nicht", "English, no thanks"); a negation set apart by a period
+  is a correction ("No. English!"). A subtitle credit followed by "Tschüs", "Ciao", "Goodbye",
+  "Bis bald" or "See you next time" is an invention.
+- **calls:** a negation after a language's name blocks only that name, so a contrast or a
+  reason still switches ("Deutsch, nicht Englisch!", "English, not German.", "Sprich Englisch,
+  sie versteht kein Deutsch."); "speak", "sprich" and "mów" ask for a language only at the
+  start, "to" only after "switch", "back", "change" or "go", Polish "na" only at the start or
+  after "przejdź", so statements keep it ("We speak Polish.", "Talk to German people.", "Na
+  Englisch natürlich.", "Idę na angielski"); hesitation dots between a negation and the name
+  ("Nicht... auf Englisch!") no longer let it through.
+
 ## 1.4.2 - 2026-12-15
 
 ### Fixed

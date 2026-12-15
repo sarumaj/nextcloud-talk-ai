@@ -105,11 +105,35 @@ LANGUAGE_NAMES = {"de": ("deutsch", "german", "niemiecku", "niemiecki"), "en": (
                   "pl": ("polsku", "polski", "polish", "polnisch")}
 # A request: "auf", "in" or "po" before the name, or the name alone with "please"; never in a
 # question ("Kannst du Englisch?") nor with a negation ("Nicht auf Englisch!").
+# Words a request puts right before the name ("Auf Deutsch", "In English", "Po polsku");
+# and words that are one only in their place (request_word): a request verb at the start
+# ("Sprich Englisch", "Speak German", "Mów po polsku", not "I speak German"), "to" after
+# "switch", "back", "change" or "go" ("Switch to German", not "Talk to German people"), Polish
+# "na" before a Polish name at the start or after "przejdź"/"zmień" ("Na angielski", not "Idę na
+# angielski", not German "Na Englisch"), "bitte" with nothing but polite words after the name
+# ("Bitte Englisch", not "Bitte Englisch lernen"). Never a question's verb ("Sprichst du",
+# "Kannst du", "Can you", "Do you").
 LANGUAGE_BEFORE = ("auf", "in", "po")
+REQUEST_STARTS = {"sprich", "speak", "mów"}
+TO_AFTER = {"switch", "back", "change", "go", "twitch"}  # "twitch": how Whisper hears "switch"
+NA_AFTER = {"przejdź", "przejdźmy", "zmień"}
+POLISH_NAMES = {"angielski", "angielsku", "polski", "polsku", "niemiecki", "niemiecku"}
 POLITE = {"please", "bitte", "proszę", "now", "jetzt", "teraz"}
-# A negation right before the name, or before auf/in/po ("Nicht auf Englisch", "No German"),
-# blocks it; one set apart by a comma ("No, in English!", "Nie, po polsku!") is a correction.
+THANKS = {"thanks", "thank", "you", "danke", "dziękuję"}
+# A negation right before the name, or before the word that asks for it ("Nicht auf
+# Englisch", "No German"), blocks it; one set apart by a mark ("No, in English!", "Nie. Po
+# polsku!") is a correction. One right after the name blocks it too ("Deutsch nicht", "English,
+# no thanks", "Deutsch, nein"), unless it is another name's ("Deutsch, nicht Englisch!").
 NEGATIONS = {"nicht", "kein", "keine", "no", "not", "nie", "bez", "never"}
+AFTER_NEGATIONS = NEGATIONS | {"nein"}
+CORRECTIONS = {"nein", "no", "nie"}
+SEPARATORS = ",;:–—-.!"
+# A longer utterance asks for a language when it begins with a request ("Antworte bitte auf
+# Englisch", "Please answer in German", "Odpowiadaj po polsku"): LANGUAGE_REQUEST_WORDS at most.
+REQUEST_VERBS = {"antworte", "antwortet", "sprich", "sprechen", "rede", "wechsle", "answer", "speak", "talk", "reply", "respond", "switch",
+                 "continue", "mów", "mówmy", "odpowiadaj", "odpowiedz", "przejdź", "przejdźmy"}
+LANGUAGE_REQUEST_WORDS = 8
+ALL_NAMES = {name for names in LANGUAGE_NAMES.values() for name in names}
 
 
 def asked_question(text):
@@ -117,30 +141,80 @@ def asked_question(text):
     return text.rstrip(" .!…").endswith("?")
 
 
+def request_word(tokens, i):
+    """Whether the word before the name at i asks for it (see LANGUAGE_BEFORE)."""
+    if i == 0:
+        return False
+    word, earlier = tokens[i - 1], tokens[:i - 1]
+    words_before = [t for t in earlier if t not in SEPARATORS]
+    if word in LANGUAGE_BEFORE:
+        return True
+    if word in REQUEST_STARTS:
+        return all(t in POLITE for t in words_before)
+    while words_before and words_before[-1] in POLITE:  # "Przejdźmy teraz na angielski"
+        words_before.pop()
+    if word == "to":
+        return bool(words_before) and words_before[-1] in TO_AFTER
+    if word == "na":
+        return tokens[i] in POLISH_NAMES and (not words_before or words_before[-1] in NA_AFTER)
+    if word == "bitte":
+        return all(t in POLITE | THANKS for t in tokens[i + 1:] if t not in SEPARATORS)
+    return False
+
+
+def negated_after(tokens, i):
+    """Whether a negation right after the name at i (within two tokens) refuses it; not one
+    that stands before another name ("Deutsch, nicht Englisch!", "English, not in German")."""
+    for k in range(i + 1, min(i + 3, len(tokens))):
+        if tokens[k] in AFTER_NEGATIONS:
+            later = [t for t in tokens[k + 1:k + 3] if t not in LANGUAGE_BEFORE]
+            return not (later and later[0] in ALL_NAMES)
+    return False
+
+
 def language_asked(text, found=None):
-    """The language a short utterance asks for, or None: "auf", "in" or "po" before its name,
-    or the name alone with "please" ("Auf Deutsch, bitte", "Po polsku", "English, please");
-    or the one language it names when Whisper heard it in that language too ("Speak English",
-    "Sprich Deutsch!", "Przejdź na polski"). Never a question ("Kannst du Englisch?"), nor a
-    name a negation stands right before ("Nicht auf Englisch!", "No German, please.")."""
+    """The language a short utterance asks for, or None: a word that asks for it right before
+    its name (request_word), or the name alone with "please" ("Auf Deutsch, bitte", "Po
+    polsku", "Sprich Englisch", "English, please"); or the one language it names when Whisper
+    heard it in that language too ("Englisch ist schön" in German stays German). Never a
+    question ("Kannst du Englisch?"), nor a name with a negation right before or right after it
+    ("Nicht auf Englisch!", "No German, please.", "Deutsch nicht"). Hesitation dots ("Nicht...
+    auf Englisch") are no separator."""
     if asked_question(text):
         return None
-    tokens = re.findall(r"[^\W_]+|[,;:–—-]", unicodedata.normalize("NFC", text).lower())
+    plain = re.sub(r"\.{2,}", " ", unicodedata.normalize("NFC", text).lower())
+    tokens = re.findall(r"[^\W_]+|[%s]" % re.escape(SEPARATORS), plain)
     named, requested = set(), set()
     for i, token in enumerate(tokens):
         for code, names in LANGUAGE_NAMES.items():
             if token not in names:
                 continue
-            before = i - 1 - (i > 0 and tokens[i - 1] in LANGUAGE_BEFORE)
-            if before >= 0 and tokens[before] in NEGATIONS:
-                continue  # "nicht auf Englisch", "no German"
+            asking = request_word(tokens, i)
+            before = i - 1 - asking
+            if before >= 0 and tokens[before] in NEGATIONS or negated_after(tokens, i):
+                continue  # "nicht auf Englisch", "no German", "Deutsch nicht"
             named.add(code)
-            rest = [t for t in tokens[i + 1:] if t not in ",;:–—-"]
-            if (i > 0 and tokens[i - 1] in LANGUAGE_BEFORE) or (i == 0 and set(rest) <= POLITE):
+            rest = [t for t in tokens[i + 1:] if t not in SEPARATORS]
+            if rest and rest[0] in NEGATIONS:  # "German, not English": the other name is no reason
+                other = [t for t in rest[1:3] if t not in LANGUAGE_BEFORE]
+                if other and other[0] in ALL_NAMES:
+                    rest = rest[rest.index(other[0]) + 1:]
+            corrected = i > 1 and tokens[i - 1] in SEPARATORS and tokens[i - 2] in CORRECTIONS  # "Nein, Englisch!"
+            if asking or corrected or (i == 0 and set(rest) <= POLITE):
                 requested.add(code)
     if len(requested) == 1:
         return requested.pop()
-    return found if len(named) == 1 and found in named and not requested else None
+    return found if len(named) == 1 and found in named else None
+
+
+def language_requested(text):
+    """The language a longer utterance that begins with a request asks for ("Antworte bitte auf
+    Englisch"), or None."""
+    said = words(text)
+    start = 1 if said and said[0] in POLITE else 0
+    if not LANGUAGE_WORDS <= len(said) <= LANGUAGE_REQUEST_WORDS or len(said) <= start or said[start] not in REQUEST_VERBS:
+        return None
+    return language_asked(text)
 # Once the utterance ended, the bot goes on after this long, whatever Whisper says by then; a
 # question still drops the rest of the answer when its transcript comes.
 JUDGE_SECONDS = 1.0
@@ -210,8 +284,9 @@ INVENTIONS = [re.compile(pattern) for pattern in (
     r"^(?:dziękuję|dzięki)\s+za\s+(?:uwagę|obejrzenie)$",
 )]
 # What may follow a credit in the same transcript ("… ZDF, 2020. Vielen Dank.").
-AFTER_CREDIT = re.compile(r"^(?:vielen\s+)?dank(?:e)?(?:\s+schön)?$|^thanks?(?:\s+you)?$|^dziękuję$|^tschüss$|^bye(?:\s+bye)?$"
-                          r"|^bis\s+zum\s+nächsten\s+mal$|^do\s+zobaczenia$")
+AFTER_CREDIT = re.compile(r"^(?:vielen\s+)?dank(?:e)?(?:\s+schön)?$|^thanks?(?:\s+you)?$|^dziękuję$|^tschüss?$|^bye(?:\s+bye)?$"
+                          r"|^goodbye$|^ciao$|^bis\s+(?:zum\s+nächsten\s+mal|bald)$|^auf\s+wiedersehen$"
+                          r"|^see\s+you(?:\s+next\s+time)?$|^do\s+zobaczenia$")
 # What Whisper writes for a breath, a laugh or a sigh, when that is all of it: while the bot
 # talks no question (else it may be the person's thanks or goodbye).
 BREATHS = {"you", "thank you", "thanks", "bye", "danke", "tschüss", "dziękuję", "dzięki"}
@@ -1391,7 +1466,9 @@ class Call:  # pylint: disable=too-many-instance-attributes
         utterance judged a question already (Call.judge) is written down again, with its
         language found this time. The same words from another session within SAME_SECONDS
         are asked once (a person on two devices). The call's language changes on a question
-        of LANGUAGE_WORDS words or more in another."""
+        of LANGUAGE_WORDS words or more in another, unless it begins with a request for one
+        (language_requested: that one), and on a shorter one that asks for one
+        (language_asked)."""
         loop = asyncio.get_running_loop()
         items = [(utterance, ended, about or {})]
         while not self.utterances.empty():
@@ -1427,6 +1504,8 @@ class Call:  # pylint: disable=too-many-instance-attributes
             self.recent.append((at, heard.get("session"), said))
             if len(said) < LANGUAGE_WORDS:
                 found = language_asked(text, found) or self.language  # too short to tell, unless it asks for one
+            else:
+                found = language_requested(text) or found  # "Antworte bitte auf Englisch", said in German
             texts.append(text)
             language = language or found
         text = " ".join(texts).strip()

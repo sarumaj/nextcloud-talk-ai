@@ -287,9 +287,10 @@ its name greets, its engine answers. When they start the call, AI in Talk
   questions), the bot's own words heard back, what Whisper writes for a breath ("Thank you.",
   "you", "Danke.": after an answer it is the person's own and is answered) or its other
   inventions: subtitle credits when they are all that was heard (also followed by "Vielen
-  Dank."), a credit word with a broadcaster ("Mit Untertitel im Auftrag des ZDF, 2020",
-  "Copyright WDR 2021"), a broadcaster with a year ("SWR 2020"), the community credits
-  ("Untertitelung aufgrund der Amara.org-Community", "Napisy stworzone przez …"), a bare
+  Dank.", "Tschüss", "Bye", "Ciao", "Bis bald" or "See you next time"), a credit word with a
+  broadcaster ("Mit Untertitel im Auftrag des ZDF, 2020", "Copyright WDR 2021"), a
+  broadcaster with a year ("SWR 2020"), the community credits ("Untertitelung aufgrund der
+  Amara.org-Community", "Napisy stworzone przez …"), a bare
   "Untertitel" or "Copyright", a farewell to viewers; never a question with "?" ("Untertitel
   von Netflix, wie schalte ich die ein?") nor a broadcaster alone ("ARD und ZDF", "BBC": an
   answer to the bot) (`went on: no question …`; after the bot, `no question: N characters,
@@ -324,12 +325,23 @@ its name greets, its engine answers. When they start the call, AI in Talk
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
   other questions. The call's language changes with a question of four words or more in
-  another. A shorter one changes it when it asks for a language: "auf", "in" or "po" before
-  its name, or the name alone with "please", "bitte" or "proszę" ("Auf Deutsch", "In English",
-  "Po polsku", "English, please"); or when it names one language and Whisper heard it in that
-  language ("Speak English", "Sprich Deutsch!", "Przejdź na polski"), also as a correction ("No,
-  in English!", "Nie, po polsku!"). Not a question ("Kannst du Englisch?"), not a name with a
-  negation right before it ("Nicht auf Englisch!", "No German, please."), and "Okay, stop",
+  another, unless it begins with a request for one ("Antworte bitte auf Englisch", "Please
+  answer in German", "Sprich Englisch, sie versteht kein Deutsch": that language). A shorter
+  one changes it when it asks for a language: a preposition right before its name ("Auf
+  Deutsch", "In English", "Po polsku"), a request verb at the start ("Sprich Englisch", "Speak
+  German"; not "I speak German"), "to" after "switch", "back", "change" or "go" ("Switch to
+  German"; not "Talk to German people"), Polish "na" at the start or after "przejdź" ("Na
+  angielski", "Przejdź na angielski"; not "Idę na angielski", nor German "Na Englisch"), "bitte"
+  before the name alone ("Bitte Englisch"), the name alone with "please", "bitte" or "proszę"
+  ("English, please"), a contrast ("Deutsch, nicht Englisch!"), a correction ("Nein,
+  Englisch!", "No, in English!", "Nie. Po polsku."); or when it names one language and Whisper
+  heard it in that language (a short sentence in it, "Deutsch ist schwer", switches too: the
+  person speaks it). Not a question ("Kannst du Englisch?"), not a question's verb ("Sprichst
+  du Englisch"), not a name with a negation right before it ("Nicht auf Englisch!", "No German,
+  please.", also with hesitation dots: "Nicht... auf Englisch!") or right after it ("Deutsch
+  nicht", "English, no thanks"); "nein", "no" or "nie" set apart by a comma, a period or "!"
+  before the name is a correction. A negation that belongs to another name or another clause
+  does not block it ("English, not German.", "Mów po angielsku, ona nie rozumie"). "Okay, stop",
   "No." or "Thank you." keep the language, however sure Whisper is of their English.
   Piper speaks the answer (the call's voice), sentence by sentence (not split at "z. B." or
   "e.g."): the first is made alone and heard while the rest is made, the others three at a
