@@ -27,9 +27,12 @@
 - **calls:** none of these switch the call's language any more: a statement that begins with
   "back", "go", "change" or "twitch" ("Back then I learned it in German.", "Twitch streams in
   German."), a request taken back ("Sprich Englisch, nein, lieber nicht.", "Switch to German,
-  but not now"), and "to" or "zu" with a noun after the name ("Change to German food",
-  "Wechsel zu Englisch Leistungskurs"). "Zmień na angielski, proszę", "Zurück zu Englisch,
-  bitte" and "Back to German, I guess" do switch.
+  but not now"), "to", "zu" or Polish "na" with a noun after the name ("Change to German
+  food", "Wechsel zu Englisch Leistungskurs", "Przełącz na niemiecki kanał"), and "go",
+  "back", "twitch", "zurück" or "wróć" before the name with anything but polite words or
+  thanks after it ("Go to German, then lunch", "Back to German, we had a test today"). "Zmień
+  na angielski, proszę", "Zurück zu Englisch, bitte", "Switch back to German, it is easier" and
+  "Switch to German instead" do switch.
 
 ## 1.4.2 - 2026-12-15
 

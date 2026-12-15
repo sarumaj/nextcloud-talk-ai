@@ -334,10 +334,11 @@ its name greets, its engine answers. When they start the call, AI in Talk
   Deutsch", "In English", "Po polsku"), a request verb at the start, also with "bitte", "mal" or
   "doch" before the name ("Sprich Englisch", "Sprich bitte Englisch", "Speak German"; not "I
   speak German"), "to" after "switch", "back", "change" or "go" ("Switch to German", "Go back to
-  German"; not "Talk to German people", nor with a noun after the name: "Change to German
-  food"), "zu" after "wechsle", "wechsel" or "zurück" ("Wechsel zu Englisch"), Polish "na" at
-  the start or after "przejdź", "zmień" or "przełącz (się)" ("Na angielski", "Przełącz się na
-  angielski"; not "Idę na angielski", nor German "Na Englisch"),
+  German"; not "Talk to German people", nor with a noun after the name: "Change to German food";
+  after "go", "back" or "twitch" only polite words or thanks may follow: not "Go to German, then
+  lunch"), "zu" after "wechsle", "wechsel" or "zurück" ("Wechsel zu Englisch"), Polish "na" at the
+  start or after "przejdź", "zmień" or "przełącz (się)" ("Na angielski", "Przełącz się na
+  angielski"; not "Idę na angielski", "Przełącz na niemiecki kanał", nor German "Na Englisch"),
   "bitte" before the name alone or with "sprechen" ("Bitte Englisch", "Bitte Englisch
   sprechen"; not "Bitte Englisch lernen"), the name alone with "please", "bitte" or "proszę"
   ("English, please"), a contrast ("Deutsch, nicht Englisch!"), a correction ("Nein,
@@ -350,8 +351,8 @@ its name greets, its engine answers. When they start the call, AI in Talk
   before the name is a correction. A negation that belongs to another name or another clause
   does not block it ("English, not German.", "Mów po angielsku, ona nie rozumie"), nor one with
   a degree word set apart after a request ("Sprich Englisch, nicht so schnell"); a request taken
-  back or put off is none ("Sprich Englisch, nein, lieber nicht", "Switch to German, but not
-  now"). "Okay, stop", "No." or "Thank you." keep the language, however
+  back or put off at its end is none ("Sprich Englisch, nein, lieber nicht", "Switch to German,
+  but not now"). "Okay, stop", "No." or "Thank you." keep the language, however
   sure Whisper is of their English.
   Piper speaks the answer (the call's voice), sentence by sentence (not split at "z. B." or
   "e.g."): the first is made alone and heard while the rest is made, the others three at a
