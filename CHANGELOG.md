@@ -32,7 +32,7 @@
   "back", "twitch", "zurück" or "wróć" before the name with anything but polite words or
   thanks after it ("Go to German, then lunch", "Back to German, we had a test today"). "Zmień
   na angielski, proszę", "Zurück zu Englisch, bitte", "Switch back to German, it is easier" and
-  "Switch to German instead" do switch.
+  "Switch to German instead" do switch; "Change to German language books" does not.
 
 ## 1.4.2 - 2026-12-15
 

@@ -1890,7 +1890,7 @@ class LooseEndsTest(unittest.TestCase):
             rows = [line.rstrip("\n").split("\t") for line in table if line.strip() and not line.startswith("#")]
         # A lost row fails too: the count and hash tools/language_rows.py prints (update both with new rows).
         keys = sorted("\t".join(row[:3]) for row in rows)
-        self.assertEqual((len(keys), hashlib.sha256("\n".join(keys).encode()).hexdigest()[:16]), (645, "04b3a9b8be5f40f3"))
+        self.assertEqual((len(keys), hashlib.sha256("\n".join(keys).encode()).hexdigest()[:16]), (649, "4a671b68f2c87896"))
         now = [(language, text, found, after, heard(text, found, language), why) for language, text, found, after, why, _ in rows]
         changed = [row for row in now if row[3] != row[4]]
         self.assertEqual(changed, [], "(call, said, Whisper's language, the row's result, now, why)")

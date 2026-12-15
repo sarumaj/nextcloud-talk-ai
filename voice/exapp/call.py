@@ -195,6 +195,8 @@ def request_word(tokens, i):
         if verb in TO_ALONE | {"zurück"} and not (verb == "back" and len(words_before) > 1 and words_before[-2] in TO_AFTER - TO_ALONE):
             return all(t in POLITE | THANKS for t in after)  # not "Go to German, then lunch" ("Switch back to German, …" may go on)
         goes_on = POLITE | THANKS | set(SEPARATORS) | TO_GOES_ON
+        if i + 2 < len(tokens) and tokens[i + 1] == "language" and tokens[i + 2] not in POLITE | THANKS | set(SEPARATORS):
+            return False  # "German language" as a noun's adjective: "Change to German language books"
         return i + 1 == len(tokens) or tokens[i + 1] in goes_on
     if words_before and words_before[-1] == "się":  # "Przełącz się na angielski"
         words_before.pop()
