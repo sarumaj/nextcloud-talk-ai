@@ -1,0 +1,653 @@
+# The call's language after one utterance (test_the_language_rows), one row each: call, said,
+# Whisper's language, the call's language after, why, review. Built by tools/language_rows.py
+# from the reviews' probes (see there for the labels); rows without a probe were added by hand.
+# A row changes only when a known miss or false switch is fixed; new cases go in as new rows.
+de	Englisch ist schwer	de	de		r11
+en	Englisch ist schwer	de	en	either	r11
+de	English is hard	en	en	known false switch (as 1.4.2, main)	r11
+de	I like English	en	en	known false switch (as 1.4.2, main)	r11
+de	I like Polish food	en	en	known false switch (as 1.4.2, main)	r11
+en	I like Polish food	en	en		r11
+de	Polish food	en	de		r11
+en	Deutsch?	de	en		r11
+en	Deutsch?	en	en		r11
+en	Deutsch	de	de	either	r11
+en	Po polsku nie umiem	pl	pl	known false switch (as 1.4.2, main)	r11
+en	Polsku nie umiem	pl	en		r11
+en	Nie umiem polskiego	pl	en		r11
+en	Nie mówię po polsku	pl	pl	known false switch (as 1.4.2, main)	r11
+de	I don't speak English	en	en	known false switch (as 1.4.2, main)	r11
+de	No English	en	de		r11
+de	English? No.	en	de		r11
+de	English, no.	en	de		r11
+de	English, no!	en	de		r11
+de	Not English	en	de		r11
+de	English, not German	en	en	either	r11
+de	Not German, English	en	en		r11
+de	Englisch nicht	de	de		r11
+en	Deutsch nicht	de	en		r11
+en	Deutsch, nein	de	en		r11
+en	Deutsch? Nein.	de	en		r11
+en	Deutsch... nein.	de	en		r11
+en	Kannst du Deutsch	de	de	either	r11
+en	Sprichst du Deutsch	de	de	either	r11
+en	Können Sie Deutsch	de	de	either	r11
+de	Do you speak English	en	en	either	r11
+en	Mówisz po polsku	pl	pl	either	r11
+en	Ich lerne Deutsch	de	de	either	r11
+de	Ich lerne Englisch	de	de		r11
+de	Ich lerne Englisch	en	en	known false switch (as 1.4.2, main)	r11
+de	Was heißt English	de	de		r11
+de	Was heißt English	en	en	known false switch (as 1.4.2, main)	r11
+de	English breakfast	en	en	known false switch (as 1.4.2, main)	r11
+de	Polish it	en	de		r11
+en	Polski	en	pl		r11
+de	Englisch-Unterricht	de	de		r11
+de	Englischunterricht	de	de		r11
+de	Nicht Englisch	en	de		r11
+de	Nicht, Englisch	en	en	either	r11
+de	Nicht – Englisch	en	en	either	r11
+de	Not... English	en	de	either	r11
+de	No... in English	en	de	either	r11
+de	Not in English, please	en	en	known false switch (as 1.4.2, main)	r11
+de	Never in English	en	de		r11
+de	Nie po angielsku	pl	de		r11
+pl	Nie po niemiecku	pl	pl		r11
+de	Bitte nicht Englisch	de	de		r11
+de	Bitte kein Englisch	de	de		r11
+de	Englisch? Nein danke.	de	de		r11
+de	Englisch, nein danke	de	de		r11
+de	English, no thanks	en	de		r11
+de	English? No thanks.	en	de		r11
+de	Speak English	en	en		r11
+de	Speak English!	en	en		r11
+de	English!	en	en		r11
+de	In English!	en	en		r11
+de	English please	en	en		r11
+de	English, please	de	en		r11
+de	Speak English	de	en		r11
+de	Can you speak English	en	en		r11
+de	Answer in English	en	en		r11
+de	English now	en	en		r11
+de	Now in English	en	en		r11
+de	Englisch bitte	de	en		r11
+de	Englisch, bitte!	de	en		r11
+de	Auf Englisch, bitte	de	en		r11
+de	Sprich Englisch	de	en		r11
+de	Sprich bitte Englisch	de	en		r11
+de	Bitte Englisch	de	en		r11
+en	Sprich Deutsch	de	de		r11
+en	Sprich Deutsch	en	de	either	r11
+en	Deutsch, bitte!	de	de		r11
+en	German please	en	de		r11
+en	In German	en	de		r11
+en	Speak German	en	de		r11
+en	Speak German	de	de	either	r11
+en	Switch to German	en	de		r11
+en	Po polsku	pl	pl		r11
+en	Po polsku!	en	pl		r11
+en	Mów po polsku	pl	pl		r11
+en	Mów po polsku	en	pl		r11
+en	Polski proszę	pl	pl		r11
+en	Proszę po polsku	pl	pl		r11
+en	Przejdź na polski	pl	pl		r11
+en	Przejdź na polski	en	pl	either	r11
+en	Mów polsku	pl	pl		r11
+en	Po polsku, proszę	pl	pl		r11
+en	Polish, please	en	pl		r11
+pl	Po angielsku	pl	en		r11
+pl	Mów po angielsku	pl	en		r11
+pl	Mów po niemiecku	pl	de		r11
+pl	Mów po angielsku	en	en		r11
+pl	Speak English	en	en		r11
+pl	Angielski proszę	pl	en		r11
+pl	Przejdź na angielski	pl	en		r11
+pl	Na angielski	pl	en		r11
+pl	Po angielsku proszę	pl	en		r11
+de	No, in English!	en	en		r11
+de	No, English!	en	en		r11
+de	No. English!	en	en		r11
+de	No! English!	en	en		r11
+de	No — English	en	en		r11
+de	No English!	en	de	either	r11
+de	Nein, Englisch!	de	en		r11
+de	Nein, auf Englisch!	de	en		r11
+de	Nein. Auf Englisch!	de	en		r11
+de	Nein auf Englisch	de	en	either	r11
+en	Nein, Deutsch!	de	de		r11
+en	Nein, Deutsch	en	de	either	r11
+en	Nie, po polsku!	pl	pl		r11
+en	Nie. Po polsku.	pl	pl		r11
+en	Nie po polsku, proszę	pl	pl	known false switch (as 1.4.2, main)	r11
+en	Nie, polski!	pl	pl		r11
+pl	Nie, po angielsku!	pl	en		r11
+pl	Nie, po angielsku!	en	en		r11
+en	Nein, nicht Englisch	de	en	either	r11
+en	Not English, German	en	en	miss: wants de	r11
+en	Not English. German!	en	en	miss: wants de	r11
+de	ENGLISH, PLEASE!	en	en		r11
+de	English…	en	en		r11
+de	English?!	en	de		r11
+de	In English…?	en	de		r11
+de	English, please?	en	de	either	r11
+de	„In English“	en	en		r11
+de	In English. 	en	en		r11
+de	In English ?	en	de		r11
+de	In English？	en	en	known false switch (as 1.4.2, main)	r11
+de	In English;	en	en		r11
+de	Ich spreche kein Englisch, sprich langsam	de	de		r11
+de	Bitte, Englisch ist schwer?	de	de		r11
+en	I want to go to England	en	en		r11
+de	Na, Englisch ist doof	de	de		r11
+en	Na ja, Deutsch halt	de	de	either	r11
+de	Na ja, Englisch halt	de	de		r11
+de	Sprich mit mir über Englisch	de	de		r11
+pl	Jestem na angielskim kursie	pl	pl		r11
+pl	Idę na angielski	pl	pl		r11
+pl	Idę na angielski.	pl	pl		r11
+pl	Wracam na angielski	pl	pl		r11
+pl	Spóźnię się na angielski	pl	pl		r11
+pl	Mam teraz angielski	pl	pl		r11
+en	Idę na polski	pl	pl	either	r11
+de	Na Englisch natürlich	de	de		r11
+de	Na Englisch halt	de	de		r11
+de	Na, Englisch natürlich.	de	de		r11
+de	Na Englisch!	de	de	either	r11
+de	Also sprich Englisch	de	de	either	r11
+de	Bitte Englisch lernen	de	de		r11
+en	I speak German	en	en		r11
+en	We speak Polish	en	en		r11
+en	We speak Polish.	en	en		r11
+en	Translate to German	en	en	either	r11
+en	English to German	en	en	either	r11
+en	Off to German	en	en		r11
+en	Listen to German	en	en	either	r11
+en	Back to German	en	de		r11
+en	Welcome to Polish	en	en		r11
+en	Talk to German people	en	en		r11
+en	Speak to German customers politely	en	en		r11
+en	Reply to Polish emails quickly	en	en		r11
+en	No, German.	en	de	accepted C-19: wants en	r11
+en	No, Polish.	en	pl	accepted C-19: wants en	r11
+de	Nein, Englisch.	de	en	either	r11
+de	Nein. Englisch.	de	en	either	r11
+en	No. German.	en	de	accepted C-19: wants en	r11
+pl	Nie, angielski.	pl	en	either	r11
+en	No, German is hard	en	en		r11
+de	Nein, Englisch nicht	de	de		r11
+en	Nope, German	en	en	either	r11
+de	Erzähl mir was über Englisch	de	de		r11
+de	Antworte mir, warum Englisch so schwer ist	de	de		r11
+en	Speak to me about German history	en	en		r11
+en	Talk to me in German about history	en	de		r11
+de	Antworte auf Englisch, nicht auf Deutsch	de	en		r11
+de	Sprich Englisch, nicht Deutsch	de	en		r11
+en	Answer in German, not English	en	de		r11
+en	Speak German, not English please	en	de		r11
+de	Sprich Englisch, sie versteht kein Deutsch	de	en		r11
+pl	Mów po angielsku, ona nie rozumie	pl	en		r11
+pl	Odpowiadaj po angielsku, nie po polsku	pl	en		r11
+en	Speak Polish, Grandma does not know English	en	pl		r11
+de	Ab jetzt bitte auf Englisch	de	de	miss: wants en	r11
+de	Kannst du bitte Englisch sprechen	de	de	either	r11
+de	Könntest du auf Englisch antworten	de	de	either	r11
+en	Could you answer in German please	en	en	either	r11
+en	From now on in German please	en	en	either	r11
+de	Mach mal auf Englisch weiter	de	de	either	r11
+de	Jetzt bitte auf Englisch weiter	de	de	either	r11
+pl	Proszę mów po angielsku	pl	en		r11
+pl	Możesz mówić po angielsku	pl	pl	either	r11
+en	Let's speak German now	en	en	either	r11
+de	Sprechen wir Englisch	de	de	either	r11
+de	Lass uns Englisch sprechen	de	de	either	r11
+de	Antworte bitte immer auf Englisch, danke	de	en		r11
+en	Answer in German and in English	en	en	either	r11
+de	Antworte auf Englisch oder Deutsch	de	en	either	r11
+en	Switch to German, no wait, English	en	en		r11
+de	Sprich Deutsch mit meinem englischen Freund	de	de		r11
+en	Speak English with my German friend	de	en		r11
+en	Deutsch, nicht Englisch!	de	de		r11
+en	German, not English	en	de		r11
+en	Polski, nie angielski	pl	pl		r11
+de	Englisch, nicht Deutsch	de	en		r11
+en	Po polsku, nie	pl	en	either	r11
+de	Englisch, kein Problem	en	de	either	r11
+de	English, no problem	en	de	either	r11
+pl	Po angielsku nie	pl	pl		r11
+en	In German, no?	en	en		r11
+de	Englisch? Nie!	de	de		r11
+de	No. English is fine.	en	en	either	r11
+de	No. English is fine.	de	de	either	r11
+en	Nie. Po polsku nie.	pl	pl	either	r11
+en	Nie. Po polsku nie.	en	en		r11
+en	Nie. Polski nie.	pl	en		r11
+en	Nein. Deutsch.	de	de		r11
+de	Okay. English.	en	en		r11
+de	Okay. Englisch.	de	de	either	r11
+de	Gut! Englisch!	de	de	either	r11
+de	Nein! Englisch!	de	en		r11
+de	Nein! Nicht Englisch!	de	de		r11
+de	No! Not English!	en	de		r11
+en	Nie. Angielski.	en	en	either	r11
+en	Twitch to German streams	en	en		r12
+en	Twitch to German	en	de		r12
+en	Twitch to German, please.	en	de		r12
+en	Switch to German, please.	en	de		r12
+en	Change to German please	en	de		r12
+en	Go back to German	en	de		r12
+en	Switch back to German	en	de		r12
+en	Go to German	en	de	either	r12
+en	Twitch in German	en	de	either	r12
+en	I watch Twitch in German	en	en		r12
+en	Back to German class	en	en		r12
+en	Welcome back to German	en	en	either	r12
+en	Now back to German	en	de		r12
+en	Please switch to German	en	de		r12
+de	Wechsle zu Englisch	de	en		r12
+de	Wechsle bitte zu Englisch	de	en		r12
+de	Zurück zu Deutsch	en	de		r12
+en	Zurück zu Deutsch	de	de		r12
+pl	Przełącz na angielski	pl	en		r12
+pl	Przełącz się na angielski	pl	en		r12
+pl	Zmień na angielski	pl	en		r12
+pl	Teraz na angielski	pl	en		r12
+pl	Teraz na angielski proszę	pl	pl	miss: wants en	r12
+pl	Idę teraz na angielski	pl	pl		r12
+pl	A teraz na angielski	pl	pl	either	r12
+pl	Proszę na angielski	pl	en		r12
+pl	Na angielski, proszę	pl	en		r12
+pl	Na angielski nie	pl	pl		r12
+de	Jetzt na Englisch	de	de		r12
+pl	Ja na angielski	pl	pl		r12
+pl	Teraz na polski	pl	pl		r12
+en	Teraz na polski	pl	pl		r12
+en	Teraz na polski	en	pl	either	r12
+pl	Jutro na angielski	pl	pl		r12
+pl	Zaraz na angielski	pl	pl		r12
+de	Bitte Englisch, danke	de	en		r12
+de	Bitte Englisch jetzt	de	en		r12
+de	Ja bitte Englisch	de	en		r12
+de	Nein bitte Englisch	de	en		r12
+de	Bitte. Englisch.	de	de	either	r12
+de	Bitte Englisch und Deutsch	de	de		r12
+de	Bitte English, thank you	de	de	miss: wants en	r12
+de	Danke, bitte Englisch	de	en		r12
+de	Bitte Englisch sprechen	de	en		r12
+de	Bitte Englisch reden	de	en		r12
+de	Bitte nur Englisch	de	de	miss: wants en	r12
+de	Bitte Englisch mit Oma	de	de	either	r12
+de	Sprich bitte Englisch mit ihr	de	en		r12
+de	Sprich bitte Englisch, sie versteht kein Deutsch	de	en		r12
+de	Sprich bitte Englisch, Oma ist da	de	en		r12
+de	Antworte bitte Englisch	de	en	either	r12
+de	Bitte sprich Englisch	de	en		r12
+de	Bitte, sprich Englisch	de	en		r12
+de	Jetzt sprich Englisch	de	en		r12
+de	Okay, sprich Englisch	de	de	either	r12
+de	Dann sprich Englisch	de	de	either	r12
+de	Sprich mal Englisch	de	en		r12
+de	Sprich doch Englisch	de	en		r12
+de	Oma, sprich Englisch	de	de	either	r12
+en	Okay, speak German	en	en	either	r12
+en	So speak German	en	en	either	r12
+en	Please, speak German	en	de		r12
+en	Don't speak German	en	en		r12
+en	Never speak German	en	en		r12
+de	Bitte sprich nicht Englisch	de	de		r12
+de	Bitte sprich kein Englisch	de	de		r12
+de	Rede Englisch	de	de	either	r12
+de	Sprecht Englisch	de	de	either	r12
+de	Sprechen Sie Englisch	de	de	either	r12
+pl	Teraz mów po angielsku	pl	en		r12
+en	Mówię po polsku	pl	pl		r12
+en	Mówię po polsku	en	pl	either	r12
+de	Ich spreche Englisch	de	de		r12
+en	I speak German too	en	en		r12
+de	Speak, English is hard	en	en	either	r12
+de	Speak, English is hard	de	de		r12
+en	Speak, German is hard	en	en		r12
+en	Speak. German is hard.	en	en		r12
+en	Speak German, it is easier	en	de		r12
+en	Speak German is hard	en	de	either	r12
+en	Speak up, German is hard	en	en		r12
+de	Sprich, Englisch ist schwer	de	de		r12
+de	Sprich lauter, Englisch ist schwer	de	de		r12
+en	German, not English, is my first language	en	en		r12
+en	German, not English, is my first language	de	de	either	r12
+pl	Polski, nie angielski, jest trudny	pl	pl		r12
+en	Polski, nie angielski, jest trudny	pl	pl	either	r12
+de	English, not German, please	en	en		r12
+de	English, not German, please	de	de	miss: wants en	r12
+en	German, not English, please	en	en	miss: wants de	r12
+en	Deutsch, nicht Englisch, bitte	de	de		r12
+de	English, no German	en	en		r12
+en	German not English	en	de		r12
+en	Not English, German	de	de		r12
+en	Englisch nicht, Deutsch	de	de		r12
+en	Deutsch, aber nicht Englisch	de	de		r12
+en	German, but not English	en	en	either	r12
+en	Not in German, in English	en	en		r12
+de	Not in German, in English	en	en		r12
+en	German, not in English	en	en	miss: wants de	r12
+de	Englisch, nicht auf Deutsch	de	de	miss: wants en	r12
+pl	Po angielsku, nie po polsku	pl	pl	miss: wants en	r12
+en	German, not Polish	en	de		r12
+de	German or English	en	de	either	r12
+de	Deutsch, nicht Englisch	de	de		r12
+de	Lieber Deutsch, nicht Englisch	de	de		r12
+de	Englisch, nicht Deutsch, ist schwer	de	de		r12
+de	Englisch nicht, Deutsch nicht	de	de		r12
+de	Englisch, nicht Deutsch?	de	de		r12
+en	German? Not English?	en	en		r12
+de	Sprich Englisch, nicht so schnell	de	en		r12
+en	Speak German, not so fast	en	de		r12
+en	Speak German, not too fast please	en	de		r12
+de	Antworte auf Englisch, nicht so lang	de	en		r12
+pl	Mów po angielsku, nie tak szybko	pl	en		r12
+en	Answer in German, no jokes	en	en	miss: wants de	r12
+en	Reply in German, not Polish	en	de		r12
+de	Englisch, nicht so schnell	de	de	either	r12
+en	Po polsku nie	pl	en	either	r12
+de	Englisch nicht so gern	de	de		r12
+de	Deutsch, bitte nicht	en	de		r12
+de	English, please no	en	en	known false switch (as 1.4.2, main)	r12
+de	English, please not	en	en	known false switch (as 1.4.2, main)	r12
+en	Deutsch, bitte nicht	de	de	known false switch (as 1.4.2, main)	r12
+de	Englisch? Bitte nicht!	de	de		r12
+de	Englisch... bitte nicht	en	de		r12
+de	Nein... Englisch!	de	de	either	r12
+de	No... English!	en	de	either	r12
+de	Nein.. Englisch	de	de	either	r12
+de	Englisch... bitte	de	en		r12
+de	Englisch..., bitte	de	en		r12
+de	Auf... Englisch	de	en		r12
+en	In... German	en	de		r12
+en	Um... in German	en	de		r12
+en	Uh... German, please	en	en	either	r12
+en	German.	en	de	by design: wants en	r12
+en	German...	de	de		r12
+de	Englisch....	de	en	by design: wants de	r12
+en	Speak... German	en	de	either	r12
+en	Switch... to German	en	de	either	r12
+en	Switch to... German	en	de		r12
+pl	Przejdź... na angielski	pl	en		r12
+pl	Na... angielski	pl	en	either	r12
+de	Gut in Englisch	de	en	known false switch (as 1.4.2, main)	r12
+de	Schlecht in Englisch	de	en	known false switch (as 1.4.2, main)	r12
+en	Interested in German	en	de	known false switch (as 1.4.2, main)	r12
+de	Alles auf Englisch	de	en	either	r12
+en	Born in Polish	en	pl	either	r12
+de	Zwei in Englisch	de	en	known false switch (as 1.4.2, main)	r12
+en	Change to German class	en	en	either	r13
+en	Change to German class.	en	en	either	r13
+en	Switch to German class	en	en	either	r13
+en	Go to German school	en	en		r13
+en	I'll go back to German later	en	en		r13
+en	Go back to German later	en	en	either	r13
+pl	Wróć do domu, po polsku mówimy	pl	pl		r13
+en	Wróć do domu, po polsku mówimy	pl	pl		r13
+pl	Wróć do domu, po angielsku mówimy	pl	pl		r13
+pl	Wróć do tego, po angielsku brzmi lepiej	pl	pl	either	r13
+de	Wechsel das Thema, Englisch ist langweilig	de	de		r13
+de	Wechsel das Thema, auf Englisch ist das langweilig	de	de		r13
+en	Twitch streams in German	en	en		r13
+en	Twitch streams in German.	en	en		r13
+en	change is good, English	en	en		r13
+en	Change is good, in English too	en	en		r13
+en	Change is good in German too	en	en		r13
+en	Back then I learned it in German	en	en		r13
+en	Back in German class we read Kafka	en	en		r13
+en	Back in the day, in Polish school	en	en		r13
+en	Go figure, in German that means gift	en	en		r13
+en	Change of plans, in German it is Planänderung	en	en	either	r13
+en	Go ahead and tell me in German	en	en	either	r13
+en	Back home we only spoke Polish	en	en		r13
+en	Back home we spoke in Polish	en	en		r13
+en	Go Poland, in Polish we say dawaj	en	en		r13
+en	Twitch chat in English is toxic	en	en		r13
+de	Zurück zum Thema, auf Englisch heißt das	de	de	either	r13
+de	Wechsel mal ins Englische	de	de	either	r13
+pl	Przełącz kanał, po angielsku nic nie rozumiem	pl	pl		r13
+pl	Wróć jutro, po angielsku też	pl	pl	either	r13
+pl	Wróćmy do lekcji po angielsku	pl	pl	either	r13
+pl	Zmień temat, po angielsku nudno	pl	pl		r13
+en	Go on in German	en	en	miss: wants de	r13
+en	Back to German, I guess	en	en	either	r13
+en	Change it to German	en	en	either	r13
+en	Change your answer to English	de	de	either	r13
+en	Go back to German, please	en	de		r13
+en	Back to German please	en	de		r13
+en	Change to German now	en	de		r13
+en	Go to German now	en	de	either	r13
+en	Back to German class, please	en	en	either	r13
+en	Change to German food	en	en		r13
+en	Change to German beer	en	en		r13
+en	Switch to German beer	en	en		r13
+en	Change to German food, please	en	en		r13
+en	Go to German class, please	en	en		r13
+de	Sprich doch mal mit Oma über Englisch	de	de		r13
+de	Speak please, English is fine	de	de		r13
+de	Speak please English is fine	de	en	either	r13
+pl	Mów proszę o angielskim	pl	pl		r13
+pl	Mów proszę po angielsku	pl	en		r13
+de	Sprich doch mal Englisch	de	en		r13
+de	Sprich jetzt mal Englisch	de	en		r13
+de	Ich sprich jetzt Englisch	de	de		r13
+de	Sprich mal, Englisch ist schwer	de	de		r13
+de	Sprich doch Englisch nicht	de	de		r13
+de	Sprich doch nicht Englisch	de	de		r13
+de	Sprich mal nicht Englisch	de	de		r13
+de	Sprich bitte kein Englisch	de	de		r13
+en	Speak now German is fine	en	de	either	r13
+de	Sprich mal Englisch?	de	de		r13
+de	Doch, sprich Englisch	de	de	either	r13
+de	Mal sprich Englisch	de	de	either	r13
+de	Du sprichst doch Englisch	de	de		r13
+de	Sprich doch Englisch mit Papa	de	en		r13
+en	Answer in German? No, never mind	en	en		r13
+en	Answer in German. No, never mind.	en	en		r13
+en	Answer in German, no, never mind	en	en		r13
+en	Switch to German. No, forget it.	en	en		r13
+en	Switch to German, no wait	en	en		r13
+en	Switch to German. No, wait.	en	en		r13
+en	Speak German. No way.	en	en	either	r13
+en	Switch to German, not now	en	en		r13
+en	Switch to German, not yet	en	en		r13
+en	Switch to German, not today	en	en		r13
+en	Switch to German, not right now	en	en		r13
+en	Switch to German, but not now	en	en		r13
+en	Speak German, never again	en	en	either	r13
+en	Speak German, not for me	en	en	either	r13
+de	Sprich Englisch, nein, doch Deutsch	de	de		r13
+en	Sprich Englisch, nein, doch Deutsch	de	de		r13
+de	Sprich Englisch, nein, lieber nicht	de	de		r13
+de	Sprich Englisch. Nein, doch nicht.	de	de		r13
+de	Antworte auf Englisch, nein, besser nicht	de	de		r13
+de	Sprich Englisch, nicht heute	de	de		r13
+de	Sprich Englisch, nicht jetzt	de	de		r13
+de	Sprich Englisch, noch nicht	de	de		r13
+de	Sprich Englisch, nein, vergiss es	de	de		r13
+pl	Mów po angielsku, nie, jednak nie	pl	pl		r13
+pl	Przełącz na angielski. Nie, zostań.	pl	pl		r13
+pl	Mów po angielsku, nie teraz	pl	pl		r13
+pl	Mów po angielsku, nie dzisiaj	pl	pl		r13
+en	Speak German, no rush	en	en	miss: wants de	r13
+de	Auf Englisch, nein danke	de	de		r13
+de	Auf Englisch, nein, danke	de	de		r13
+en	In German, no thanks	en	en		r13
+en	In German. No, thanks.	en	en		r13
+en	In German, no, thank you	en	en		r13
+en	In German. No. Never mind.	en	en		r13
+en	In German? No.	en	en		r13
+de	Bitte Englisch sprechen lernen	de	de		r13
+de	Bitte Englisch sprechen?	de	de		r13
+de	Bitte nicht Englisch sprechen	de	de		r13
+de	Bitte kein Englisch sprechen	de	de		r13
+de	Bitte Englisch sprechen können	de	de		r13
+de	Bitte Englisch antworten	de	en		r13
+de	Bitte Englisch sprechen, danke	de	de	either	r13
+de	Bitte Englisch reden lernen	de	de		r13
+de	Bitte Englisch sprechen nicht	de	de		r13
+de	Bitte Englisch sprechen, nein	de	de		r13
+de	Wechsel zu Englisch	de	en		r13
+de	Zurück zu Englisch	de	en		r13
+de	Zurück zu Englisch?	de	de		r13
+de	Wechsel zu Englisch, nicht so schnell	de	en	either	r13
+de	Wechsel zu Englisch, Mama	de	en	either	r13
+de	Wechsel zu Englisch Leistungskurs	de	de		r13
+de	Zurück zu Englisch Hausaufgaben	de	de		r13
+de	Ich wechsel zu Englisch	de	de		r13
+de	Ich wechsle zu Englisch	de	de	either	r13
+pl	Przełączmy się na angielski	pl	en		r13
+pl	Wróćmy na polski	en	pl		r13
+pl	Wróć na angielski	pl	en		r13
+pl	Ja się na angielski zapisałem	pl	pl		r13
+pl	Się na angielski	pl	en	either	r13
+pl	Zapisz się na angielski	pl	pl		r13
+pl	Zapisałem się na angielski	pl	pl		r13
+pl	Idę się na angielski	pl	pl		r13
+en	Twitch to German, thank you	en	de		r13
+en	Back to German, thanks	en	de		r13
+en	Back to German you	en	de	either	r13
+en	Go to German, now	en	de	either	r13
+en	Go to German class now	en	en		r13
+de	Zurück zu Englisch kommen wir später	de	de		r14
+pl	Zmień na angielski kurs	pl	pl	either	r14
+pl	Zmień na angielski kurs, proszę	pl	pl	either	r14
+en	Go to German, then lunch	en	en		r14
+en	Go to German, then maths, then home	en	en		r14
+en	Back to German, the class was boring	en	en		r14
+en	Back to German, we had a test today	en	en		r14
+en	Change to German, then to French	en	de	either	r14
+en	Go back to German, it was fun	en	en	either	r14
+de	Zurück zu Englisch, die Arbeit war schwer	de	de		r14
+de	Zurück zu Englisch: die Arbeit war schwer	de	de		r14
+de	Zurück zu Englisch, wie war die Arbeit?	de	de		r14
+de	Wechsel zu Englisch, da ist es ruhiger	de	en	either	r14
+de	Zurück zu Englisch, Mama	de	de	miss: wants en	r14
+de	Zurück zu Englisch, bitte	de	en		r14
+pl	Wróć na angielski, bo się spóźnisz	pl	pl		r14
+pl	Wróć na angielski, pani czeka	pl	pl		r14
+pl	Przełącz na niemiecki kanał, tam jest mecz	pl	pl		r14
+pl	Przełącz na niemiecki kanał	pl	pl		r14
+pl	Zmień na angielski, bo nie rozumiem	pl	en		r14
+pl	Wróćmy na angielski, teraz kartkówka	pl	pl	either	r14
+pl	Wróć się na angielski zapisać	pl	pl		r14
+pl	Przełączmy się na angielski kanał	pl	pl		r14
+de	Zurück zu Deutsch und Mathe	de	de		r14
+en	Back to Polish and maths homework	en	en		r14
+en	Go to Polish, then go home	en	en		r14
+en	Twitch to German streams now	en	en		r14
+en	Go back to back German lessons	en	en		r14
+en	Change to change English money	en	en		r14
+en	Go to English, the bus leaves	de	de		r14
+en	Switch to German instead	en	de		r14
+en	Switch to German then	en	de		r14
+en	Switch to German too	en	en	either	r14
+en	Switch to German language	en	de		r14
+en	Switch to German so Oma understands	en	de		r14
+en	Switch to German because Oma is here	en	de		r14
+en	Change to German so grandma can follow	en	de		r14
+en	Switch to English instead of German	de	en		r14
+en	Switch to German instead of English	en	de		r14
+en	Switch to German for me	en	de		r14
+en	Switch to German for the exam	en	de	either	r14
+en	Switch to German, it is easier	en	de		r14
+en	Go back to German again	en	en	miss: wants de	r14
+en	Back to German again	en	en	miss: wants de	r14
+en	Change to German mode	en	en	either	r14
+de	Wechsle zu Englisch damit Oma das versteht	de	de	miss: wants en	r14
+de	Wechsle zu Englisch, damit Oma das versteht	de	en		r14
+de	Wechsel zu Englisch wieder	de	en		r14
+de	Wechsel wieder zu Englisch	de	de	miss: wants en	r14
+de	Zurück zu Englisch also	de	de	either	r14
+en	Switch to German, I guess	en	de	either	r14
+en	Go to German I guess	en	en	either	r14
+de	Sprich Englisch, nicht zu schnell	de	en		r14
+en	Speak German, not too fast	en	de		r14
+pl	Mów po angielsku, nie zbyt szybko	pl	en		r14
+de	Sprich Englisch, nein so nicht	de	de		r14
+de	Sprich Englisch, nicht so	de	de	either	r14
+de	Sprich Englisch, nicht zu Deutsch	de	de	either	r14
+de	Wechsel zu Englisch, nicht zu Deutsch	de	de	either	r14
+de	Sprich Englisch, nicht so gern	de	en	either	r14
+de	Sprich Englisch. Nicht so!	de	de		r14
+en	Speak German, not so sure	en	de	either	r14
+en	Speak German. Not so fast, never mind	en	de	either	r14
+pl	Mów po angielsku, nie tak	pl	pl	either	r14
+pl	Mów po angielsku. Nie, tak nie	pl	pl		r14
+en	Speak German, no, too hard	en	en		r14
+de	Sprich Englisch, nein, zu schwer	de	de		r14
+de	Sprich Englisch, nein zu schwer	de	de		r14
+en	Speak German, not too hard I hope	en	de		r14
+en	Switch to German, not now, right now!	en	en	either	r14
+de	Sprich Englisch, jetzt nicht so schnell	de	en		r14
+de	Sprich Englisch, aber jetzt nicht so schnell	de	en		r14
+en	Speak English now, not so fast	de	en		r14
+en	Switch to German now not later	en	en	miss: wants de	r14
+en	Answer in German now not tomorrow	en	en	miss: wants de	r14
+en	Switch to German now, not later	en	de		r14
+pl	Mów po angielsku, ona jeszcze nie rozumie	pl	en		r14
+pl	Mów po angielsku, ona teraz nie słyszy	pl	en	either	r14
+de	Sprich Englisch, Oma versteht noch nicht alles	de	en		r14
+de	Sprich Englisch, sie ist noch nicht lange hier	de	en		r14
+en	Speak German, she is not here yet	en	de	either	r14
+en	Speak German, Anna is not yet fluent	en	de		r14
+en	Switch to German, no, now!	en	en	either	r14
+de	Sprich Englisch, heute nicht	de	de		r14
+pl	Mów po angielsku, jeszcze nie	pl	pl		r14
+pl	Mów po angielsku, nie dziś	pl	pl		r14
+en	Switch to German, later	en	de	either	r14
+de	Sprich Englisch, später	de	en	either	r14
+en	Switch to German tomorrow	en	en	either	r14
+en	Switch to German, not yet please	en	en		r14
+en	Switch to German, maybe not now	en	en		r14
+en	Switch to German, now not	en	en	either	r14
+de	Englisch jetzt nicht	de	de		r14
+en	English not now	de	en	miss: wants de	r14
+de	Auf Englisch oder auf Deutsch, aber nicht jetzt	de	de		r14
+en	Speak English or German, not now	de	de		r14
+de	Sprich Englisch, nicht jetzt Deutsch	de	de	miss: wants en	r14
+en	Speak German, never now	en	en	either	r14
+en	Speak German, no	en	en		r14
+en	Speak German, not	en	en	either	r14
+pl	Mów po angielsku, nie	pl	pl		r14
+en	Go to German. Then lunch.	en	en		r14
+en	Back to German! Yay	en	en	either	r14
+en	Go back to Germany, please	en	en		r14
+en	Back to Poland, please	en	en		r14
+en	Go to Polish school with Anna	en	en		r14
+de	Zurück zu Polnisch, bitte	de	pl		r14
+de	Zurück zum Englisch, bitte	de	de	either	r14
+pl	Wróć do angielskiego, proszę	pl	pl	either	r14
+en	Change back to German please now	en	de		r14
+en	Now go back to German please	en	de		r14
+en	Please go back to German	en	de		r14
+en	Please, back to German	en	de		r14
+en	Okay, back to German	en	en	either	r14
+en	So, back to German	en	en	either	r14
+de	Also zurück zu Englisch	de	de	either	r14
+de	Gut, zurück zu Englisch	de	de	either	r14
+de	Jetzt zurück zu Englisch	de	en		r14
+de	Doch zurück zu Englisch	de	de	either	r14
+en	Back then I learned it in German.	en	en		r13
+en	Back in German class we read Kafka.	en	en		r13
+en	Back home we spoke in Polish.	en	en		r13
+en	Go figure, in German that means gift.	en	en		r13
+de	Sprich Englisch, nein, lieber nicht.	de	de		r13
+pl	Zmień na angielski, proszę	pl	en		r13
+en	Switch back to German, it is easier	en	de		r13
+de	Sprich Englisch, nicht so schnell.	de	en		r13
+en	Speak please, English is fine	en	en		r13
+en	Switch to German from now on	en	de		r13
+en	Go to German with Anna	en	en		r13
+en	Back to German for the exam	en	en		r13
+pl	Przełącz się teraz na angielski	pl	en		r13
+en	Deutsch, nicht so	de	en		r13
+de	Sprich Englisch, Deutsch noch nicht	de	en		r13
+en	Switch to German, but not now.	en	en		r14
+en	Switch to German, but not now, thanks	en	en		r14
+en	Change to German language books.	en	en		r15
+en	Change to German language classes next year	en	en		r15
+en	Switch to German language, please	en	de		r15
+en	Switch to German language please	en	de		r15

@@ -106,20 +106,36 @@ LANGUAGE_NAMES = {"de": ("deutsch", "german", "niemiecku", "niemiecki"), "en": (
 # A request: "auf", "in" or "po" before the name, or the name alone with "please"; never in a
 # question ("Kannst du Englisch?") nor with a negation ("Nicht auf Englisch!").
 # Words a request puts right before the name ("Auf Deutsch", "In English", "Po polsku");
-# and words that are one only in their place (request_word): a request verb at the start
-# ("Sprich Englisch", "Speak German", "Mów po polsku", not "I speak German"), "to" after
-# "switch", "back", "change" or "go" ("Switch to German", not "Talk to German people"), Polish
-# "na" before a Polish name at the start or after "przejdź"/"zmień" ("Na angielski", not "Idę na
-# angielski", not German "Na Englisch"), "bitte" with nothing but polite words after the name
-# ("Bitte Englisch", not "Bitte Englisch lernen"). Never a question's verb ("Sprichst du",
-# "Kannst du", "Can you", "Do you").
+# and words that are one only in their place (request_word): a request verb at the start, also
+# with polite words or particles before the name ("Sprich Englisch", "Sprich bitte Englisch",
+# "Speak German", "Mów po polsku", not "I speak German"), "to" after "switch", "back", "change"
+# or "go" ("Switch to German", not "Talk to German people"), "zu" after "wechsel" ("Wechsel zu
+# Englisch"), Polish "na" before a Polish name at the start or after "przejdź", "zmień" or
+# "przełącz (się)" ("Na angielski", not "Idę na angielski", not German "Na Englisch"), "bitte"
+# with nothing but polite words or "sprechen" after the name ("Bitte Englisch", not "Bitte
+# Englisch lernen"). Never a question's verb ("Sprichst du", "Kannst du", "Can you", "Do you").
 LANGUAGE_BEFORE = ("auf", "in", "po")
 REQUEST_STARTS = {"sprich", "speak", "mów"}
+# Words that may stand between such a verb and the name ("Sprich bitte Englisch", "Sprich mal
+# Englisch", "Sprich doch Englisch").
+PARTICLES = {"mal", "doch"}
 TO_AFTER = {"switch", "back", "change", "go", "twitch"}  # "twitch": how Whisper hears "switch"
-NA_AFTER = {"przejdź", "przejdźmy", "zmień"}
+# After "to", "zu" or Polish "na" and the name comes the end, a mark, a polite word or thanks
+# ("Switch to German", "Switch to German, it is easier", "Przełącz na angielski"); after
+# "switch", "change", "wechsle" or "wechsel" also a word of TO_GOES_ON ("Switch to German from
+# now on"); never a noun ("Change to German food", "Wechsel zu Englisch Leistungskurs",
+# "Przełącz na niemiecki kanał"). After TO_ALONE, "zurück", "wróć" and "wróćmy" (but "back"
+# after "switch" or "change"), only polite words and thanks, up to the end ("Twitch to German,
+# thank you"; not "Go to German, then lunch", "Back to German, we had a test today").
+TO_ALONE = {"go", "twitch", "back"}
+TO_GOES_ON = {"from", "again", "for", "with", "instead", "then", "language", "so", "because", "ab", "wieder", "od"}
+ZU_AFTER = {"wechsle", "wechsel", "zurück"}  # "Wechsel zu Englisch", as Whisper writes it
+NA_AFTER = {"przejdź", "przejdźmy", "zmień", "przełącz", "przełączmy", "wróć", "wróćmy"}
 POLISH_NAMES = {"angielski", "angielsku", "polski", "polsku", "niemiecki", "niemiecku"}
 POLITE = {"please", "bitte", "proszę", "now", "jetzt", "teraz"}
 THANKS = {"thanks", "thank", "you", "danke", "dziękuję"}
+# Verbs that may follow the name in "Bitte Englisch sprechen" (not "Bitte Englisch lernen").
+INFINITIVES = {"sprechen", "reden", "antworten"}
 # A negation right before the name, or before the word that asks for it ("Nicht auf
 # Englisch", "No German"), blocks it; one set apart by a mark ("No, in English!", "Nie. Po
 # polsku!") is a correction. One right after the name blocks it too ("Deutsch nicht", "English,
@@ -132,6 +148,20 @@ SEPARATORS = ",;:–—-.!"
 # Englisch", "Please answer in German", "Odpowiadaj po polsku"): LANGUAGE_REQUEST_WORDS at most.
 REQUEST_VERBS = {"antworte", "antwortet", "sprich", "sprechen", "rede", "wechsle", "answer", "speak", "talk", "reply", "respond", "switch",
                  "continue", "mów", "mówmy", "odpowiadaj", "odpowiedz", "przejdź", "przejdźmy"}
+# Words that begin a longer request only with "to", "zu", "na" (or "back", "się") and polite
+# words up to the name ("Go back to German, please", "Zurück zu Englisch, bitte", "Zmień na
+# angielski, proszę"), never otherwise ("Back then I learned it in German", "Twitch streams in
+# German", "Wróć do domu, po angielsku mówimy").
+CONNECTED = {"twitch", "change", "go", "back", "wechsel", "zurück", "zmień", "przełącz", "przełączmy", "wróć", "wróćmy"}
+CONNECTORS = {"back", "to", "zu", "na", "się"}
+# A negation set apart after a requested name that begins another clause does not refuse it
+# only with a degree word after it ("Sprich Englisch, nicht so schnell", "not too fast", "nie
+# tak szybko"); any other does ("Sprich Englisch, nein, lieber nicht", "Switch to German, not
+# yet").
+DEGREE = {"so", "too", "zu", "tak", "zbyt"}
+# A negation next to one of these at the end puts the request off ("Switch to German, but not
+# now", "Sprich Englisch, noch nicht"; not "Sprich Englisch, Oma versteht noch nicht alles").
+LATER = {"now", "yet", "today", "jetzt", "noch", "heute", "teraz", "jeszcze", "dziś"}
 LANGUAGE_REQUEST_WORDS = 8
 ALL_NAMES = {name for names in LANGUAGE_NAMES.values() for name in names}
 
@@ -149,26 +179,61 @@ def request_word(tokens, i):
     words_before = [t for t in earlier if t not in SEPARATORS]
     if word in LANGUAGE_BEFORE:
         return True
-    if word in REQUEST_STARTS:
-        return all(t in POLITE for t in words_before)
+    k = i - 1
+    while k > 0 and tokens[k] in POLITE | PARTICLES:  # "Sprich bitte Englisch", "Sprich mal Englisch"
+        k -= 1
+    if tokens[k] in REQUEST_STARTS:
+        return all(t in POLITE for t in tokens[:k] if t not in SEPARATORS)
     while words_before and words_before[-1] in POLITE:  # "Przejdźmy teraz na angielski"
         words_before.pop()
-    if word == "to":
-        return bool(words_before) and words_before[-1] in TO_AFTER
+    after = [t for t in tokens[i + 1:] if t not in SEPARATORS]
+    if word in ("to", "zu"):
+        verbs = TO_AFTER if word == "to" else ZU_AFTER
+        if not words_before or words_before[-1] not in verbs:
+            return False
+        verb = words_before[-1]
+        if verb in TO_ALONE | {"zurück"} and not (verb == "back" and len(words_before) > 1 and words_before[-2] in TO_AFTER - TO_ALONE):
+            return all(t in POLITE | THANKS for t in after)  # not "Go to German, then lunch" ("Switch back to German, …" may go on)
+        goes_on = POLITE | THANKS | set(SEPARATORS) | TO_GOES_ON
+        if i + 2 < len(tokens) and tokens[i + 1] == "language" and tokens[i + 2] not in POLITE | THANKS | set(SEPARATORS):
+            return False  # "German language" as a noun's adjective: "Change to German language books"
+        return i + 1 == len(tokens) or tokens[i + 1] in goes_on
+    if words_before and words_before[-1] == "się":  # "Przełącz się na angielski"
+        words_before.pop()
     if word == "na":
-        return tokens[i] in POLISH_NAMES and (not words_before or words_before[-1] in NA_AFTER)
+        if tokens[i] not in POLISH_NAMES or (words_before and words_before[-1] not in NA_AFTER):
+            return False
+        if words_before and words_before[-1] in {"wróć", "wróćmy"}:  # not "Wróć na angielski, bo się spóźnisz"
+            return all(t in POLITE | THANKS for t in after)
+        return i + 1 == len(tokens) or tokens[i + 1] in POLITE | THANKS | set(SEPARATORS)  # not "Przełącz na niemiecki kanał"
     if word == "bitte":
-        return all(t in POLITE | THANKS for t in tokens[i + 1:] if t not in SEPARATORS)
+        return all(t in POLITE | THANKS | INFINITIVES for t in after)
     return False
 
 
-def negated_after(tokens, i):
+def negated_after(tokens, i, asking=False):
     """Whether a negation right after the name at i (within two tokens) refuses it; not one
-    that stands before another name ("Deutsch, nicht Englisch!", "English, not in German")."""
+    that stands before another name ("Deutsch, nicht Englisch!", "English, not German."), nor,
+    when the name is asked for, one set apart with a degree word after it (DEGREE: "Sprich
+    Englisch, nicht so schnell"; but "Auf Englisch, nein danke" and "Sprich Englisch, nein,
+    lieber nicht" refuse it). A negation next to a word of LATER at the end refuses it
+    too ("Switch to German, but not now")."""
+    end = tokens[i + 1:]
+    while end and end[-1] in set(SEPARATORS) | THANKS | {"please", "bitte", "proszę"}:
+        end = end[:-1]
+    pair = set(end[-2:])  # at the end: "but not now", "noch nicht", not "noch nicht alles"
+    if len(end) >= 2 and pair & LATER and pair & AFTER_NEGATIONS:
+        if len(end) < 3 or end[-3] not in ALL_NAMES:  # not "Sprich Englisch, Deutsch noch nicht"
+            return True
     for k in range(i + 1, min(i + 3, len(tokens))):
         if tokens[k] in AFTER_NEGATIONS:
             later = [t for t in tokens[k + 1:k + 3] if t not in LANGUAGE_BEFORE]
-            return not (later and later[0] in ALL_NAMES)
+            if later and later[0] in ALL_NAMES:
+                return False
+            clause = [t for t in tokens[k + 1:] if t not in SEPARATORS]
+            degree = tokens[k] in {"not", "nicht", "nie"} and k + 2 < len(tokens) and tokens[k + 1] in DEGREE and tokens[k + 2] not in SEPARATORS
+            other_clause = degree and not any(t in ALL_NAMES for t in clause)
+            return not (asking and tokens[k - 1] in SEPARATORS and other_clause)  # not "…, no wait, English"
     return False
 
 
@@ -191,7 +256,7 @@ def language_asked(text, found=None):
                 continue
             asking = request_word(tokens, i)
             before = i - 1 - asking
-            if before >= 0 and tokens[before] in NEGATIONS or negated_after(tokens, i):
+            if before >= 0 and tokens[before] in NEGATIONS or negated_after(tokens, i, asking):
                 continue  # "nicht auf Englisch", "no German", "Deutsch nicht"
             named.add(code)
             rest = [t for t in tokens[i + 1:] if t not in SEPARATORS]
@@ -212,8 +277,14 @@ def language_requested(text):
     Englisch"), or None."""
     said = words(text)
     start = 1 if said and said[0] in POLITE else 0
-    if not LANGUAGE_WORDS <= len(said) <= LANGUAGE_REQUEST_WORDS or len(said) <= start or said[start] not in REQUEST_VERBS:
+    if not LANGUAGE_WORDS <= len(said) <= LANGUAGE_REQUEST_WORDS or len(said) <= start or said[start] not in REQUEST_VERBS | CONNECTED:
         return None
+    if said[start] in CONNECTED:  # "Go back to German, please", not "Back then I learned it in German"
+        k = start + 1
+        while k < len(said) and said[k] in CONNECTORS | POLITE | PARTICLES:
+            k += 1
+        if k == start + 1 or k >= len(said) or said[k] not in ALL_NAMES:
+            return None
     return language_asked(text)
 # Once the utterance ended, the bot goes on after this long, whatever Whisper says by then; a
 # question still drops the rest of the answer when its transcript comes.

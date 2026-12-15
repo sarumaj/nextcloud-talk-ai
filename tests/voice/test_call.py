@@ -1853,9 +1853,47 @@ class LooseEndsTest(unittest.TestCase):
             ("de", "Nicht... auf Englisch!", "de", "de"), ("de", "Kein... Englisch, bitte", "en", "de"),
             ("de", "Not... in English", "en", "de"), ("de", "Never... English", "en", "de"), ("en", "Nie... po polsku", "pl", "en"),
             ("de", "Nicht… auf Englisch!", "de", "de"), ("en", "German, not English", "en", "de"), ("de", "Englisch, nicht Deutsch", "de", "en"),
+            # The long path agrees with the short one on "to"; words between a request verb and the name (P-3, P-4).
+            ("en", "Twitch to German, please.", "en", "de"), ("en", "Switch to German, please.", "en", "de"),
+            ("en", "Change to German, please.", "en", "de"), ("en", "Go back to German", "en", "de"), ("en", "Now back to German", "en", "de"),
+            ("en", "Back to German", "en", "de"), ("en", "Change to German", "en", "de"), ("en", "Twitch to German streams", "en", "en"),
+            ("en", "Back to German class", "en", "en"),
+            ("de", "Sprich bitte Englisch, sie versteht kein Deutsch.", "de", "en"), ("de", "Sprich bitte Englisch mit ihr.", "de", "en"),
+            ("de", "Sprich mal Englisch.", "de", "en"), ("de", "Sprich doch Englisch", "de", "en"), ("de", "Sprich bitte Englisch, Oma ist da", "de", "en"),
+            ("de", "Bitte, sprich Englisch", "de", "en"), ("de", "Ich sprich mal Englisch", "de", "de"),
+            # C-26 and C-27: more request forms; a negation starting another clause after a request does not block it.
+            ("pl", "Zmień na angielski", "pl", "en"), ("pl", "Przełącz na angielski", "pl", "en"), ("pl", "Przełącz się na angielski", "pl", "en"),
+            ("de", "Bitte Englisch, danke", "de", "en"), ("de", "Bitte Englisch sprechen", "de", "en"), ("de", "Bitte Englisch reden", "de", "en"),
+            ("de", "Wechsel zu Englisch", "de", "en"), ("de", "Ich gehe zu Englisch", "de", "de"), ("de", "Nein.. Englisch", "de", "de"),
+            ("de", "Sprich Englisch, nicht so schnell.", "de", "en"), ("de", "Antworte auf Englisch, nicht so lang", "de", "en"),
+            ("pl", "Mów po angielsku, nie tak szybko", "pl", "en"), ("en", "Answer in German, no jokes", "en", "en"),
+            ("de", "Auf Englisch, nein danke", "de", "de"), ("de", "Sprich Englisch nicht", "de", "de"),
+            ("en", "Switch to German, no wait, English", "en", "en"),
+            ("de", "Gehe zu Englisch", "de", "de"), ("en", "Deutsch, nicht gut", "de", "en"), ("de", "Sprich Englisch nicht so schnell", "de", "de"),
+            ("de", "Antworte auf Englisch, nein danke", "de", "de"), ("de", "No.. English", "en", "de"),
         ]
         for language, text, found, after in rows:
             self.assertEqual(heard(text, found, language), after, (language, text, found))
+
+    def test_the_language_rows(self):
+        """Every row of language_rows.tsv (the reviews' probes, one row per utterance) keeps its
+        result: a changed row is a regression, or a miss fixed (then its row is updated)."""
+        def heard(text, found, language):
+            bot = call.Call("abcdef12", {"secret": "s", "backend": "b", "language": language}, lambda text: "Gut.",
+                            lambda pcm, language, detect=True: (text, found), lambda text, language: b"", lambda: {})
+            bot.log = lambda message: None
+            asyncio.run(bot.answer(b"", bot.clock(), {}))
+            return bot.language
+
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "language_rows.tsv")
+        with open(path, encoding="utf-8") as table:
+            rows = [line.rstrip("\n").split("\t") for line in table if line.strip() and not line.startswith("#")]
+        # A lost row fails too: the count and hash tools/language_rows.py prints (update both with new rows).
+        keys = sorted("\t".join(row[:3]) for row in rows)
+        self.assertEqual((len(keys), hashlib.sha256("\n".join(keys).encode()).hexdigest()[:16]), (649, "4a671b68f2c87896"))
+        now = [(language, text, found, after, heard(text, found, language), why) for language, text, found, after, why, _ in rows]
+        changed = [row for row in now if row[3] != row[4]]
+        self.assertEqual(changed, [], "(call, said, Whisper's language, the row's result, now, why)")
 
     def test_think_stops_its_question_when_cancelled(self):
         bot = self.bot()

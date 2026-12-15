@@ -231,6 +231,21 @@ part of the answer (its own log: `said N/N parts`, no `stopped speaking`), and t
 the greeting and the answer to its last sentence (written down by Whisper; the last word only
 roughly, as Whisper misspells a rare word).
 
+`tests/voice/language_rows.tsv` is the table of utterances that may or may not change the call's
+language (call, said, Whisper's language, the call's language after, why, review), one row each,
+from the reviews' probes; `test_the_language_rows` fails on any row whose result changes, and on
+a lost row (it pins the rows' count and hash). `tests/voice/tools/language_rows.py` builds it:
+it reads each probe's `(call, said, Whisper's language, wanted)` rows (with `ast`, never running
+the probe), answers them with the new `call.py` and with older ones (`--old 1.4.2=…`), labels
+them, and refuses to write the table when an older version was right and the new one is not. A
+review adds its probe to the command; the tool prints the new count and hash for the test. The
+labels: empty (as wanted), "either" (the probe accepts both results; the current one is pinned,
+and a change that flips it is a decision to state in the PR, not a regression), "miss: wants X"
+(a request no version follows), "known false switch (as …)" (a switch every older version made
+too), "by design" (the name alone, heard in that language) and "accepted …" (a trade-off the
+reviews accepted). A row changes only when such a known case is fixed; new cases go in as new
+rows (by hand, they are kept when the table is rebuilt).
+
 ```bash
 docker network create callnet
 docker run -d --name talk --hostname talk --network callnet -e NC_DOMAIN=nc.test -e TALK_HOST=talk \
