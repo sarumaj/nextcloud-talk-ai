@@ -223,9 +223,10 @@ class SpeechTest(unittest.TestCase):
                      "Untertitel von Netflix, wie schalte ich die ein?", "Copyright von Bildern im Internet?",
                      "Wer macht die Untertitel im Auftrag des ZDF?", "Was heißt amara.org?", "Napisy przez kogo?", "Untertitel?",
                      "Das ZDF bringt heute was?", "Gib mir die Untertitel von Netflix", "Subtitles by Netflix are on, how do I switch them off",
-                     "BBC", "Funk", "ARD und ZDF", "Und der WDR", "Von der ARD", "Untertitel?!", "Vielen Dank.",
+                     "BBC", "Funk", "ARD und ZDF", "Und der WDR", "Von der ARD", "Untertitel?!", "Untertitel?…", "Vielen Dank.",
                      "Untertitel im Auftrag des ZDF, 2020. Und was kommt heute?",
-                     "Untertitel im Auftrag des ZDF, 2020. Erzähl mir was über Bonn."]:
+                     "Untertitel im Auftrag des ZDF, 2020. Erzähl mir was über Bonn.", "... Danke.", "… Danke schön.", ". Thank you.",
+                     "... Vielen Dank.", "Napisy stworzone przez mojego brata i siostrę w zeszłym roku"]:
             self.assertFalse(call.invented(text), text)
         for text in ["Mit Untertitel im Auftrag des ZDF, 2020.", "Untertitelung des ZDF, 2020", "Untertitel des ZDF, 2020",
                      "Copyright WDR 2021", "Untertitel: ZDF 2020", "© BR 2018", "SWR 2020", "Untertitel im Auftrag des ZDF für funk, 2017",
@@ -236,7 +237,10 @@ class SpeechTest(unittest.TestCase):
                      "Untertitelung aufgrund der Amara.org-Community", "Untertitel der Amara.org-Community",
                      "Untertitel im Auftrag des ZDF, 2020. Vielen Dank.", "Napisy wykonane przez Jan Kowalski",
                      "Napisy stworzone przez Jana", "Thank you for watching and see you next time.",
-                     "SWR 2020 SWR 2020", "Untertitel im Auftrag des ZDF für funk 2017 Untertitel im Auftrag des ZDF für funk 2017"]:
+                     "SWR 2020 SWR 2020", "Untertitel im Auftrag des ZDF für funk 2017 Untertitel im Auftrag des ZDF für funk 2017",
+                     "Untertitel im Auftrag des ZDF, 2020. Danke schön.", "Napisy stworzone przez społeczność Amara.org. Dziękuję.",
+                     "Untertitel im Auftrag des ZDF, 2020. Tschüss.", "Untertitel im Auftrag des ZDF, 2020. Bis zum nächsten Mal.",
+                     "Thank you for watching. Bye."]:
             self.assertTrue(call.invented(text), text)
 
     def test_sayings_in_the_language_or_english(self):
@@ -941,6 +945,55 @@ class BargeInTest(unittest.TestCase):
         asyncio.run(run())
         self.assertEqual(played.bot.speech.dropped, {1}, played.log)
 
+    def three(self, people, heard, arrive=0, parts=4, part_seconds=1.5, second=None, whisper=0.7, ticks=500):
+        """People (16 kHz PCM each, the first is played.hearing) in real time; the answer (parts)
+        arrives at tick arrive, another at tick second."""
+        played = Played(heard=list(heard))
+        played.whisper_seconds = whisper
+        played.bot.clock = time.monotonic
+        played.bot.speech.clock = time.monotonic
+        played.bot.parts = parts
+        hearings = [played.hearing] + [call.Hearing(played.bot, "p%d_345678" % n, lambda frame: call.rms(frame) > 200)
+                                       for n in range(1, len(people))]
+
+        async def run():
+            for i in range(ticks):
+                if i == arrive:
+                    played.bot.speech.begin()
+                    for k in range(parts):
+                        played.bot.speech.say(voice_like(part_seconds, k), played.bot.speech.generation, "Part %d of the answer." % k)
+                if second is not None and i == second:
+                    played.bot.speech.begin()
+                    played.bot.speech.say(voice_like(2.0, 9), played.bot.speech.generation, "A second answer.")
+                played.played.append(played.bot.speech.frame())
+                for hearing, pcm in zip(hearings, people):
+                    sound = pcm[i * 640:(i + 1) * 640]
+                    hearing.feed(sound if len(sound) == 640 else SILENT_16K)
+                await asyncio.sleep(0.02)
+
+        asyncio.run(run())
+        return played
+
+    def test_a_cough_while_the_bot_waits_for_someone_lends_no_answer_to_a_question(self):
+        # The bot waits for Ben (his speech came first); Carl coughs; Anna asks: Ben's answer is
+        # not hers to stop, it is said once Ben is done.
+        def silence(seconds):
+            return b"\x00\x00" * int(16000 * seconds)
+
+        played = self.three([silence(1.8) + to_16k(voice_like(1.2, 6), 2.0), to_16k(voice_like(2.0, 5), 2.0),
+                             silence(1.2) + to_16k(voice_like(0.15, 7), 2.0)],
+                            ["Tell me more.", "And what about Bonn?"], arrive=50)
+        self.assertEqual(played.bot.speech.dropped, set(), played.log)
+
+    def test_a_question_as_the_next_answer_begins_stops_that_one(self):
+        # Ben's "Mhm" at the first answer's end; the second has just begun when Anna asks.
+        def silence(seconds):
+            return b"\x00\x00" * int(16000 * seconds)
+
+        played = self.three([silence(4.6 + 0.6 + 1.3) + to_16k(voice_like(1.2, 6), 2.0), silence(4.6) + to_16k(voice_like(0.6, 5), 2.0)],
+                            ["Mhm.", "And what about Bonn?"], parts=2, part_seconds=2.5, second=1, whisper=0.2)
+        self.assertEqual(played.bot.speech.dropped, {2}, played.log)
+
     def test_a_third_sentence_keeps_the_answer_that_came_as_the_second_ended(self):
         played = Played(heard=["And how many people live there?", "And is it expensive to live there?"])
         played.whisper_seconds = 0.7
@@ -1175,6 +1228,12 @@ class LooseEndsTest(unittest.TestCase):
         self.assertNotEqual(first.key, again.key, "a new offer of the same session")
         first.release()
         self.assertTrue(bot.speech.held(), "the old one lets go of its own hold only")
+
+    def test_the_time_limit_forgets_every_hold(self):
+        speech = call.Speech()
+        speech.pause("anna#1", 1)
+        speech.clear(resume=True)
+        self.assertEqual((speech.pausers, speech.stamps), (set(), {}))
 
     def test_a_hold_counts_from_its_first_let_go(self):
         now = [10.0]
@@ -1724,7 +1783,7 @@ class LooseEndsTest(unittest.TestCase):
         asyncio.run(bot.answer(b"", bot.clock(), {}))
         self.assertEqual(asked, [])
 
-    def test_a_short_request_for_a_language_by_name_changes_it(self):
+    def test_a_short_request_for_a_language_changes_it(self):
         def heard(text, found, language="de"):
             bot = call.Call("abcdef12", {"secret": "s", "backend": "b", "language": language}, lambda text: "Gut.",
                             lambda pcm, language, detect=True: (text, found), lambda text, language: b"", lambda: {})
@@ -1732,17 +1791,24 @@ class LooseEndsTest(unittest.TestCase):
             asyncio.run(bot.answer(b"", bot.clock(), {}))
             return bot.language
 
-        for text in ("Okay, stop.", "No.", "Thank you.", "Sorry, what?", "Nicht auf Englisch!", "Kein Englisch, bitte.",
-                     "Nie po angielsku!", "Kannst du Englisch?", "Polish it.", "English or German?", "English and German.",
-                     "Auf Englisch?"):
-            self.assertEqual(heard(text, "en"), "de", text)  # no request for another language
-        self.assertEqual(heard("No German, please.", "de", "en"), "en")
-        self.assertEqual(heard("Sprichst du Polnisch?", "pl"), "de")
-        self.assertEqual(heard("English, please.", "en"), "en")
-        self.assertEqual(heard("In English, please.", "en"), "en")
-        self.assertEqual(heard("Auf Deutsch, bitte.", "de", "en"), "de")
-        self.assertEqual(heard("Po polsku, proszę.", "pl"), "pl")
-        self.assertEqual(heard("Auf Englisch bitte", "de"), "en", "the language it names")
+        # (call, said, Whisper's language, the call's language after)
+        rows = [
+            ("de", "Okay, stop.", "en", "de"), ("de", "No.", "en", "de"), ("de", "Thank you.", "en", "de"),
+            ("de", "Sorry, what?", "en", "de"), ("de", "Nicht auf Englisch!", "de", "de"), ("de", "Nicht auf Englisch!", "en", "de"),
+            ("de", "Kein Englisch, bitte.", "de", "de"), ("en", "No German, please.", "en", "en"),
+            ("pl", "Nie po angielsku!", "pl", "pl"), ("de", "Kannst du Englisch?", "de", "de"),
+            ("de", "Kannst du Englisch", "de", "de"), ("de", "Sprichst du Polnisch?", "de", "de"), ("en", "Polish it.", "en", "en"),
+            ("de", "English or German?", "en", "de"), ("de", "English and German.", "en", "de"), ("de", "Auf Englisch?", "de", "de"),
+            ("de", "In English?…", "en", "de"), ("de", "Not in English.", "en", "de"),
+            ("de", "In English, please.", "en", "en"), ("en", "Auf Deutsch, bitte.", "de", "de"), ("de", "Po polsku.", "pl", "pl"),
+            ("de", "English, please.", "en", "en"), ("de", "Auf Englisch bitte", "de", "en"), ("en", "Deutsch, bitte", "en", "de"),
+            ("de", "Englisch jetzt", "de", "en"), ("de", "Speak English", "en", "en"), ("de", "Speak English, please.", "en", "en"),
+            ("de", "Switch to English", "en", "en"), ("en", "Sprich Deutsch!", "de", "de"), ("en", "Bitte Deutsch.", "de", "de"),
+            ("en", "Przejdź na polski", "pl", "pl"), ("de", "Okay, English", "en", "en"), ("de", "No, in English!", "en", "en"),
+            ("en", "Nie, po polsku!", "pl", "pl"), ("en", "Nein, Deutsch!", "de", "de"),
+        ]
+        for language, text, found, after in rows:
+            self.assertEqual(heard(text, found, language), after, (language, text, found))
 
     def test_think_stops_its_question_when_cancelled(self):
         bot = self.bot()
