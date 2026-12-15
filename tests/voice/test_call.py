@@ -1853,6 +1853,24 @@ class LooseEndsTest(unittest.TestCase):
             ("de", "Nicht... auf Englisch!", "de", "de"), ("de", "Kein... Englisch, bitte", "en", "de"),
             ("de", "Not... in English", "en", "de"), ("de", "Never... English", "en", "de"), ("en", "Nie... po polsku", "pl", "en"),
             ("de", "Nicht… auf Englisch!", "de", "de"), ("en", "German, not English", "en", "de"), ("de", "Englisch, nicht Deutsch", "de", "en"),
+            # The long path agrees with the short one on "to"; words between a request verb and the name (P-3, P-4).
+            ("en", "Twitch to German, please.", "en", "de"), ("en", "Switch to German, please.", "en", "de"),
+            ("en", "Change to German, please.", "en", "de"), ("en", "Go back to German", "en", "de"), ("en", "Now back to German", "en", "de"),
+            ("en", "Back to German", "en", "de"), ("en", "Change to German", "en", "de"), ("en", "Twitch to German streams", "en", "en"),
+            ("en", "Back to German class", "en", "en"),
+            ("de", "Sprich bitte Englisch, sie versteht kein Deutsch.", "de", "en"), ("de", "Sprich bitte Englisch mit ihr.", "de", "en"),
+            ("de", "Sprich mal Englisch.", "de", "en"), ("de", "Sprich doch Englisch", "de", "en"), ("de", "Sprich bitte Englisch, Oma ist da", "de", "en"),
+            ("de", "Bitte, sprich Englisch", "de", "en"), ("de", "Ich sprich mal Englisch", "de", "de"),
+            # C-26 and C-27: more request forms; a negation starting another clause after a request does not block it.
+            ("pl", "Zmień na angielski", "pl", "en"), ("pl", "Przełącz na angielski", "pl", "en"), ("pl", "Przełącz się na angielski", "pl", "en"),
+            ("de", "Bitte Englisch, danke", "de", "en"), ("de", "Bitte Englisch sprechen", "de", "en"), ("de", "Bitte Englisch reden", "de", "en"),
+            ("de", "Wechsel zu Englisch", "de", "en"), ("de", "Ich gehe zu Englisch", "de", "de"), ("de", "Nein.. Englisch", "de", "de"),
+            ("de", "Sprich Englisch, nicht so schnell.", "de", "en"), ("de", "Antworte auf Englisch, nicht so lang", "de", "en"),
+            ("pl", "Mów po angielsku, nie tak szybko", "pl", "en"), ("en", "Answer in German, no jokes", "en", "de"),
+            ("de", "Auf Englisch, nein danke", "de", "de"), ("de", "Sprich Englisch nicht", "de", "de"),
+            ("en", "Switch to German, no wait, English", "en", "en"),
+            ("de", "Gehe zu Englisch", "de", "de"), ("en", "Deutsch, nicht gut", "de", "en"), ("de", "Sprich Englisch nicht so schnell", "de", "de"),
+            ("de", "Antworte auf Englisch, nein danke", "de", "de"), ("de", "No.. English", "en", "de"),
         ]
         for language, text, found, after in rows:
             self.assertEqual(heard(text, found, language), after, (language, text, found))

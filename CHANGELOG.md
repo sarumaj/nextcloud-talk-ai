@@ -18,6 +18,12 @@
   after "przejdź", so statements keep it ("We speak Polish.", "Talk to German people.", "Na
   Englisch natürlich.", "Idę na angielski"); hesitation dots between a negation and the name
   ("Nicht... auf Englisch!") no longer let it through.
+- **calls:** a longer request with "to" switches like a short one ("Switch to German, please.",
+  which Whisper writes "Twitch to German, please.", "Change to German, please.", "Go back to
+  German"), and so does "bitte", "mal" or "doch" between "sprich" and the name ("Sprich bitte
+  Englisch, sie versteht kein Deutsch.", "Sprich mal Englisch."). Also "Przełącz (się) na
+  angielski", "Bitte Englisch sprechen", "Wechsel zu Englisch", and a request followed by
+  another clause with a negation ("Sprich Englisch, nicht so schnell.").
 
 ## 1.4.2 - 2026-12-15
 
