@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** a question right after the person's own "mhm" or cough over the answer (while
+  that sound was still being judged) no longer stopped the answer, a regression in 1.4.1; it
+  goes on from that sound now. Whisper failing on what was said over the bot no longer loses
+  the question (it is logged and written down again), and Whisper failing on a whole question
+  is said to have failed.
+- **calls:** subtitle credits are taken as Whisper's inventions only when they are all that
+  was heard (also "Untertitelung des ZDF, 2020", "Copyright WDR 2021", "SWR 2020"), never a
+  question with "?" ("Untertitel von Netflix, wie schalte ich die ein?"). A short utterance
+  changes the call's language only when it names one ("Auf Deutsch"); "Okay, stop" no longer
+  switches a German call to English. Sentences are not split at "z.B.", "m.in." or "3.
+  Oktober"; "C♯" and "♀" are said, "⏰" not; an answer of only emoji says it failed; the count
+  of short sounds since the last log line is logged when the person leaves.
+
 ## 1.4.1 - 2026-12-14
 
 ### Fixed
