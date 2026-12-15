@@ -231,6 +231,12 @@ part of the answer (its own log: `said N/N parts`, no `stopped speaking`), and t
 the greeting and the answer to its last sentence (written down by Whisper; the last word only
 roughly, as Whisper misspells a rare word).
 
+`tests/voice/language_rows.tsv` is the table of utterances that may or may not change the call's
+language (call, said, Whisper's language, the call's language after, why), one row each, from
+the reviews' probes; `test_the_language_rows` fails on any row whose result changes. A change to
+the language rules updates a row only when it fixes a known miss (`miss: wants X`); new cases go
+in as new rows.
+
 ```bash
 docker network create callnet
 docker run -d --name talk --hostname talk --network callnet -e NC_DOMAIN=nc.test -e TALK_HOST=talk \

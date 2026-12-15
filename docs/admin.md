@@ -326,14 +326,18 @@ its name greets, its engine answers. When they start the call, AI in Talk
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
   other questions. The call's language changes with a question of four words or more in
   another, unless it begins with a request for one ("Antworte bitte auf Englisch", "Please
-  answer in German", "Sprich Englisch, sie versteht kein Deutsch": that language). A shorter
+  answer in German", "Sprich Englisch, sie versteht kein Deutsch", "Go back to German,
+  please": that language; "back", "go", "change", "twitch", "zurück", "zmień" or "przełącz"
+  only with "to", "zu" or "na" right after, so "Back then I learned it in German" keeps it). A
+  shorter
   one changes it when it asks for a language: a preposition right before its name ("Auf
   Deutsch", "In English", "Po polsku"), a request verb at the start, also with "bitte", "mal" or
   "doch" before the name ("Sprich Englisch", "Sprich bitte Englisch", "Speak German"; not "I
   speak German"), "to" after "switch", "back", "change" or "go" ("Switch to German", "Go back to
-  German"; not "Talk to German people", "Back to German class"), "zu" after "wechsel" ("Wechsel
-  zu Englisch"), Polish "na" at the start or after "przejdź", "zmień" or "przełącz (się)" ("Na
-  angielski", "Przełącz się na angielski"; not "Idę na angielski", nor German "Na Englisch"),
+  German"; not "Talk to German people", nor with a noun after the name: "Change to German
+  food"), "zu" after "wechsle", "wechsel" or "zurück" ("Wechsel zu Englisch"), Polish "na" at
+  the start or after "przejdź", "zmień" or "przełącz (się)" ("Na angielski", "Przełącz się na
+  angielski"; not "Idę na angielski", nor German "Na Englisch"),
   "bitte" before the name alone or with "sprechen" ("Bitte Englisch", "Bitte Englisch
   sprechen"; not "Bitte Englisch lernen"), the name alone with "please", "bitte" or "proszę"
   ("English, please"), a contrast ("Deutsch, nicht Englisch!"), a correction ("Nein,
@@ -344,8 +348,10 @@ its name greets, its engine answers. When they start the call, AI in Talk
   please.", also with hesitation dots: "Nicht... auf Englisch!") or right after it ("Deutsch
   nicht", "English, no thanks"); "nein", "no" or "nie" set apart by a comma, a period or "!"
   before the name is a correction. A negation that belongs to another name or another clause
-  does not block it ("English, not German.", "Mów po angielsku, ona nie rozumie", "Sprich
-  Englisch, nicht so schnell"). "Okay, stop", "No." or "Thank you." keep the language, however
+  does not block it ("English, not German.", "Mów po angielsku, ona nie rozumie"), nor one with
+  a degree word set apart after a request ("Sprich Englisch, nicht so schnell"); a request taken
+  back or put off is none ("Sprich Englisch, nein, lieber nicht", "Switch to German, but not
+  now"). "Okay, stop", "No." or "Thank you." keep the language, however
   sure Whisper is of their English.
   Piper speaks the answer (the call's voice), sentence by sentence (not split at "z. B." or
   "e.g."): the first is made alone and heard while the rest is made, the others three at a

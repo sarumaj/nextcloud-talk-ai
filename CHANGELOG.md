@@ -23,7 +23,13 @@
   German"), and so does "bitte", "mal" or "doch" between "sprich" and the name ("Sprich bitte
   Englisch, sie versteht kein Deutsch.", "Sprich mal Englisch."). Also "Przełącz (się) na
   angielski", "Bitte Englisch sprechen", "Wechsel zu Englisch", and a request followed by
-  another clause with a negation ("Sprich Englisch, nicht so schnell.").
+  another clause with a degree word ("Sprich Englisch, nicht so schnell.").
+- **calls:** none of these switch the call's language any more: a statement that begins with
+  "back", "go", "change" or "twitch" ("Back then I learned it in German.", "Twitch streams in
+  German."), a request taken back ("Sprich Englisch, nein, lieber nicht.", "Switch to German,
+  but not now"), and "to" or "zu" with a noun after the name ("Change to German food",
+  "Wechsel zu Englisch Leistungskurs"). "Zmień na angielski, proszę", "Zurück zu Englisch,
+  bitte" and "Back to German, I guess" do switch.
 
 ## 1.4.2 - 2026-12-15
 

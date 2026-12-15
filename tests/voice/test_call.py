@@ -1866,7 +1866,7 @@ class LooseEndsTest(unittest.TestCase):
             ("de", "Bitte Englisch, danke", "de", "en"), ("de", "Bitte Englisch sprechen", "de", "en"), ("de", "Bitte Englisch reden", "de", "en"),
             ("de", "Wechsel zu Englisch", "de", "en"), ("de", "Ich gehe zu Englisch", "de", "de"), ("de", "Nein.. Englisch", "de", "de"),
             ("de", "Sprich Englisch, nicht so schnell.", "de", "en"), ("de", "Antworte auf Englisch, nicht so lang", "de", "en"),
-            ("pl", "Mów po angielsku, nie tak szybko", "pl", "en"), ("en", "Answer in German, no jokes", "en", "de"),
+            ("pl", "Mów po angielsku, nie tak szybko", "pl", "en"), ("en", "Answer in German, no jokes", "en", "en"),
             ("de", "Auf Englisch, nein danke", "de", "de"), ("de", "Sprich Englisch nicht", "de", "de"),
             ("en", "Switch to German, no wait, English", "en", "en"),
             ("de", "Gehe zu Englisch", "de", "de"), ("en", "Deutsch, nicht gut", "de", "en"), ("de", "Sprich Englisch nicht so schnell", "de", "de"),
@@ -1874,6 +1874,24 @@ class LooseEndsTest(unittest.TestCase):
         ]
         for language, text, found, after in rows:
             self.assertEqual(heard(text, found, language), after, (language, text, found))
+
+    def test_the_language_rows(self):
+        """Every row of language_rows.tsv (the reviews' probes, one row per utterance) keeps its
+        result: a changed row is a regression, or a miss fixed (then its row is updated)."""
+        def heard(text, found, language):
+            bot = call.Call("abcdef12", {"secret": "s", "backend": "b", "language": language}, lambda text: "Gut.",
+                            lambda pcm, language, detect=True: (text, found), lambda text, language: b"", lambda: {})
+            bot.log = lambda message: None
+            asyncio.run(bot.answer(b"", bot.clock(), {}))
+            return bot.language
+
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "language_rows.tsv")
+        with open(path, encoding="utf-8") as table:
+            rows = [line.rstrip("\n").split("\t") for line in table if line.strip() and not line.startswith("#")]
+        self.assertGreater(len(rows), 500)
+        now = [(language, text, found, after, heard(text, found, language), why) for language, text, found, after, why, _ in rows]
+        changed = [row for row in now if row[3] != row[4]]
+        self.assertEqual(changed, [], "(call, said, Whisper's language, the row's result, now, why)")
 
     def test_think_stops_its_question_when_cancelled(self):
         bot = self.bot()
