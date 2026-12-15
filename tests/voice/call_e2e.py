@@ -56,7 +56,10 @@ def verdict(asked, heard, log):
         return "the bot did not say every part of the answer"
     if "berlin" not in heard or LAST_SENTENCE not in heard:
         return "the caller did not hear the whole answer"
-    if not any(difflib.SequenceMatcher(None, word, LAST_WORD).ratio() >= 0.6 for word in words[-6:]):
+    # The last word among the six after its last sentence's beginning (not at the recording's
+    # end, where Whisper may add a credit to the silence).
+    start = max(i for i in range(len(words) - 1) if words[i:i + 2] == LAST_SENTENCE.split())
+    if not any(difflib.SequenceMatcher(None, word, LAST_WORD).ratio() >= 0.6 for word in words[start + 2:start + 8]):
         return "the caller did not hear the answer's last words"
     return ""
 
