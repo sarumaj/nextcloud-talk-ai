@@ -103,6 +103,27 @@ LANGUAGE_WORDS = 4
 # English", "Po polsku"): to that one.
 LANGUAGE_NAMES = {"de": ("deutsch", "german", "niemiecku", "niemiecki"), "en": ("english", "englisch", "angielsku", "angielski"),
                   "pl": ("polsku", "polski", "polish", "polnisch")}
+# A request: "auf", "in" or "po" before the name, or the name alone with "please"; never in a
+# question ("Kannst du Englisch?") nor with a negation ("Nicht auf Englisch!").
+LANGUAGE_BEFORE = ("auf", "in", "po")
+POLITE = {"please", "bitte", "proszę", "now", "jetzt", "teraz"}
+NEGATIONS = {"nicht", "kein", "keine", "no", "not", "nie", "bez", "never", "nie"}
+
+
+def language_asked(text):
+    """The language a short utterance asks for ("Auf Deutsch, bitte", "In English", "Po
+    polsku", "English, please"), or None."""
+    if text.rstrip(" .!").endswith("?"):
+        return None
+    said = collapsed(words(text))
+    if any(word in NEGATIONS for word in said):
+        return None
+    asked = set()
+    for i, word in enumerate(said):
+        for code, names in LANGUAGE_NAMES.items():
+            if word in names and ((i > 0 and said[i - 1] in LANGUAGE_BEFORE) or (i == 0 and set(said[1:]) <= POLITE)):
+                asked.add(code)
+    return asked.pop() if len(asked) == 1 else None
 # Once the utterance ended, the bot goes on after this long, whatever Whisper says by then; a
 # question still drops the rest of the answer when its transcript comes.
 JUDGE_SECONDS = 1.0
@@ -157,16 +178,22 @@ SAYINGS = {
 # a bare credit word ("Untertitel", "Copyright 2021"), or a farewell to viewers.
 BROADCASTERS = r"(?:zdf(?:neo)?|wdr|swr|ard|br|ndr|mdr|hr|rbb|sr|funk|arte|3sat|orf|srf|tvp|polsat|bbc)"
 CREDIT = r"(?:mit\s+)?(?:untertitel(?:ung)?|subtitles?|napisy|copyright|©)"
+LINKS = r"(?:(?:im\s+auftrag|des|der|von|by|für|fur|und|przez|:)\s*)*"
 INVENTIONS = [re.compile(pattern) for pattern in (
-    r"^%s?\s*(?:(?:im\s+auftrag|des|der|von|by|für|fur|und|przez|:)\s*)*%s(?:\s+(?:für|fur|und)\s+%s)*(?:\s*\d{4})?$"
-    % (CREDIT, BROADCASTERS, BROADCASTERS),
-    r"^%s?\s*(?:der|von|by|przez|stworzone przez|wykonane przez)?\s*(?:społeczność|the)?\s*amara(?:\s*org)?(?:\s+community)?$" % CREDIT,
+    # A credit word and a broadcaster ("Untertitelung des ZDF, 2020", "Copyright WDR 2021"), or
+    # a broadcaster and a year ("SWR 2020"); not a broadcaster alone ("ARD und ZDF", "BBC").
+    r"^%s\s*%s%s(?:\s+(?:für|fur|und)\s+%s)*(?:\s*\d{4})?$" % (CREDIT, LINKS, BROADCASTERS, BROADCASTERS),
+    r"^%s%s(?:\s+(?:für|fur|und)\s+%s)*\s*\d{4}$" % (LINKS, BROADCASTERS, BROADCASTERS),
+    r"^%s?\s*(?:der|von|by|przez|aufgrund\s+der|stworzone\s+przez|wykonane\s+przez)?\s*(?:społeczność|the)?\s*amara(?:\s*org)?"
+    r"(?:\s+community)?$" % CREDIT,
     r"^(?:untertitel(?:ung)?|subtitles?|napisy|copyright)(?:\s+(?:von|by|przez)(?:\s+\w+){1,4})?(?:\s*\d{4})?$",
-    r"^napisy\s+(?:stworzone|wykonane)\s+przez\s+społeczność(?:\s+amara(?:\s*org)?)?$",
+    r"^napisy\s+(?:stworzone|wykonane)\s+przez(?:\s+\w+){1,3}$",
     r"^(?:vielen\s+)?dank(?:e)?\s+fürs\s+zuschauen$",
-    r"^thanks?(?:\s+you)?\s+(?:so\s+much\s+)?for\s+watching$",
+    r"^thanks?(?:\s+you)?\s+(?:so\s+much\s+)?for\s+watching(?:\s+and\s+see\s+you(?:\s+next\s+time)?)?$",
     r"^(?:dziękuję|dzięki)\s+za\s+(?:uwagę|obejrzenie)$",
 )]
+# What may follow a credit in the same transcript ("… ZDF, 2020. Vielen Dank.").
+AFTER_CREDIT = re.compile(r"^(?:vielen\s+)?dank(?:e)?(?:\s+schön)?$|^thanks?(?:\s+you)?$|^dziękuję$")
 # What Whisper writes for a breath, a laugh or a sigh, when that is all of it: while the bot
 # talks no question (else it may be the person's thanks or goodbye).
 BREATHS = {"you", "thank you", "thanks", "bye", "danke", "tschüss", "dziękuję", "dzięki"}
@@ -248,7 +275,11 @@ def invented(text):
         return False
     plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s©:]", " ", text.lower())).strip()
     once = " ".join(collapsed(plain.split()))
-    return any(pattern.match(t) for pattern in INVENTIONS for t in (plain, once))
+    if any(pattern.match(t) for pattern in INVENTIONS for t in (plain, once)):
+        return True
+    pieces = split_sentences(text)
+    return len(pieces) > 1 and invented(pieces[0]) and all(
+        invented(piece) or AFTER_CREDIT.match(" ".join(words(piece))) for piece in pieces[1:])
 
 
 def saying(key, language, **values):
@@ -424,7 +455,8 @@ class Speech:  # pylint: disable=too-many-instance-attributes
         self.pcm = bytearray()
         self.generation = 0
         self.pausers = set()
-        self.resumed = collections.OrderedDict()  # key: when it let go (the latest 32)
+        self.resumed = collections.OrderedDict()  # key: (when it let go, its stamp) (the latest 32)
+        self.stamps = {}  # pauser: the answer it holds (None: it waits for the person)
         self.queued = 0  # bytes queued, ever
         self.sent = 0  # bytes handed out, ever
         self.starts = collections.deque()  # (where, text, answer) of the parts (in bytes queued)
@@ -495,22 +527,32 @@ class Speech:  # pylint: disable=too-many-instance-attributes
         with self.lock:
             return bool(self.pausers)
 
-    def pause(self, key):
+    def pause(self, key, stamp=None):
         with self.lock:
             self.pausers.add(key)
+            self.stamps[key] = stamp
 
     def resume(self, key):
         with self.lock:
             if key in self.pausers:
                 self.pausers.discard(key)
-                self.resumed[key] = self.clock()
+                self.resumed[key] = (self.clock(), self.stamps.pop(key, None))
                 while len(self.resumed) > 32:
                     self.resumed.popitem(last=False)
+
+    def stamp_held(self, within):
+        """The answer someone holds now (or let go of no more than within seconds ago) because
+        they spoke over it, if it is still the one playing; else None."""
+        with self.lock:
+            now = self.clock()
+            held = [self.stamps.get(key) for key in self.pausers]
+            held += [stamp for at, stamp in self.resumed.values() if now - at <= within]
+            return self.playing if self.playing in held and self.playing not in self.dropped else None
 
     def holds(self, key, within):
         """Whether the key pauses it, or let go of it no more than within seconds ago."""
         with self.lock:
-            return key in self.pausers or self.clock() - self.resumed.get(key, float("-inf")) <= within
+            return key in self.pausers or self.clock() - self.resumed.get(key, (float("-inf"), None))[0] <= within
 
     def speaking(self):
         with self.lock:
@@ -697,8 +739,8 @@ def to_48k(pcm, rate):
 
 
 # Emoji and pictographs (read by their names otherwise), not signs that mean something: ♯ ♭,
-# chess pieces, ♀ ♂.
-EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u263F\u2641\u2643-\u2653\u2660-\u2668\u2670-\u26FF\u2700-\u27BF"
+# chess pieces, card suits, ♀ ♂.
+EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u263F\u2641\u2643-\u2653\u2670-\u26FF\u2700-\u27BF"
                    "\u2B00-\u2BFF\u231A\u231B\u23E9-\u23FA\uFE0F\u200D\u20E3]")
 
 
@@ -750,8 +792,7 @@ class Hearing:  # pylint: disable=too-many-instance-attributes
         self.count = 0
         self.key = None
         self.during = False
-        self.audible = False
-        self.inherited = False  # this segment goes on from this person's previous hold: its stamp
+        self.chosen = None  # what this segment holds: an answer's number, "playing" (the one playing then) or None
         self.previous = None  # (key, stamp) of this person's latest hold
         self.holding = False
         self.noise = (0.0, 0)  # (when the last short sound was logged, how many since)
@@ -836,12 +877,17 @@ class Hearing:  # pylint: disable=too-many-instance-attributes
             # that sound held (none when the bot waited for them; also across a cut at
             # MAX_SECONDS). Else: whether the person heard the bot as they began; then a question
             # drops that answer, not when it waited for them (held, and silent for ECHO_SECONDS).
+            # Else the answer another person's sound over it holds now or just held (a question
+            # after their "mhm"). Else whether the person heard the bot as they began.
             previous = self.previous
-            self.inherited = previous is not None and speech.holds(previous[0], ECHO_SECONDS)
-            if self.inherited:
-                self.audible = previous[1] is not None
+            if previous is not None and speech.holds(previous[0], ECHO_SECONDS):
+                self.chosen = previous[1]
             else:
-                self.audible = (talking and not speech.held()) or speech.level() > 0
+                other = speech.stamp_held(ECHO_SECONDS)
+                if other is not None:
+                    self.chosen = other
+                else:
+                    self.chosen = "playing" if (talking and not speech.held()) or speech.level() > 0 else None
             self.hold(talking)
         if heard.confirmed or (self.segmenter.speech is not None and self.segmenter.confirmed):
             # Also after the hold ran out (it is speech after all), and when the bot begins to
@@ -876,12 +922,9 @@ class Hearing:  # pylint: disable=too-many-instance-attributes
             self.held = self.call.clock()
             # The answer it holds: the one playing when the person began over it; none when the
             # bot began while they spoke (then it only waits for them).
-            if self.inherited:
-                self.stamp = self.previous[1]
-            else:
-                self.stamp = self.call.speech.playing if self.audible else None
+            self.stamp = self.call.speech.playing if self.chosen == "playing" else self.chosen
             self.previous = (self.key, self.stamp)
-            self.call.speech.pause(self.key)
+            self.call.speech.pause(self.key, self.stamp)
             self.watch()
 
     def watch(self):
@@ -1183,7 +1226,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
                 text, language = await asyncio.get_running_loop().run_in_executor(None, self.transcribe, utterance, self.language, False)
             except Exception as e:  # pylint: disable=broad-except  # not lost: answer() writes it down again
                 self.log("could not write down what %s said over the bot: %s: %s" % (about["session"][:6], type(e).__name__, e))
-                await self.utterances.put((utterance, ended, dict(about, judged=True)))
+                await self.utterances.put((utterance, ended, about))  # judged there: "mhm", echo and all
                 return
             why = self.not_a_question(text, about)
             if why:
@@ -1253,7 +1296,8 @@ class Call:  # pylint: disable=too-many-instance-attributes
         while on() and self.speech.speaking():
             await asyncio.sleep(0.1)
         if on():
-            learnt = ["%s %.0f/%.0f dB" % (session[:6], *hearing.learnt()) for session, hearing in self.hearings.items()
+            learnt = ["%s %.0f/%.0f dB" % (session[:6], *(min(db, ECHO_RANGE_DB[1]) for db in hearing.learnt()))
+                      for session, hearing in self.hearings.items()
                       if hearing.learnt() is not None]
             self.log("said %d/%d parts, gaps %.1f s, late up to %d ms, %d frames taken for its echo%s"
                      % (self.speech.parts_started, self.parts, self.speech.gaps * FRAME_SAMPLES / SAMPLE_RATE,
@@ -1277,6 +1321,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         while True:
             utterance, ended, about = await self.utterances.get()
             work = asyncio.ensure_future(self.answer(utterance, ended, about))
+            saying_ = None
             try:
                 await self.wait_for(work, ended)
                 answer, language, timings = await work
@@ -1291,6 +1336,8 @@ class Call:  # pylint: disable=too-many-instance-attributes
                 raise
             except Exception as e:  # pylint: disable=broad-except  # the next question is still answered
                 work.cancel()
+                if saying_ is not None:
+                    saying_.cancel()
                 self.log("could not answer: %s: %s" % (type(e).__name__, e))
                 try:
                     await self.say(saying("failed", self.language), self.language, remember=False)
@@ -1359,9 +1406,8 @@ class Call:  # pylint: disable=too-many-instance-attributes
                 self.log("no question: %d characters, the same as from another session" % len(text))
                 continue
             self.recent.append((at, heard.get("session"), said))
-            named = [code for code, names in LANGUAGE_NAMES.items() if any(name in said for name in names)]
             if len(said) < LANGUAGE_WORDS:
-                found = named[0] if len(named) == 1 else self.language  # too short to tell, unless it names one
+                found = language_asked(text) or self.language  # too short to tell, unless it asks for one
             texts.append(text)
             language = language or found
         text = " ".join(texts).strip()

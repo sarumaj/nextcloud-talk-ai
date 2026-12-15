@@ -278,19 +278,24 @@ its name greets, its engine answers. When they start the call, AI in Talk
   the bot talked, leaves the answer alone, which is said and the question answered after it.
   Speech that begins while the person's previous sound still holds the bot, or within 0.6 s of
   it ("Mhm … and what about Bonn?"), goes on from that sound: a question then stops the answer
-  that sound was made over (none, when the bot was waiting for them).
+  that sound was made over (none, when the bot was waiting for them). The same goes for a
+  question right after another person's sound over the answer (one says "mhm", the other
+  asks).
   No question: a listener's "mhm", "mm-hmm", "okay", "ja, ja", "ach so", "alles klar", "tak",
   "no tak", "I see" (up to four such words, a word Whisper repeats counted once; a "yes" to
   the bot's own question is an answer; asked with "?", as in "Alles klar?" or "Ja?", they are
   questions), the bot's own words heard back, what Whisper writes for a breath ("Thank you.",
   "you", "Danke.": after an answer it is the person's own and is answered) or its other
-  inventions: subtitle credits when they are all that was heard, a credit word with a
-  broadcaster and a year ("Mit Untertitel im Auftrag des ZDF, 2020", "Copyright WDR 2021",
-  "SWR 2020"), the community credits, a bare "Untertitel" or "Copyright", a farewell to
-  viewers; never a question with "?" ("Untertitel von Netflix, wie schalte ich die ein?")
-  (`went on: no question …`; after the bot, `no question: N characters, <why>`). When Whisper
-  fails on what was said over the bot, it is written down again for the answer (`could not
-  write down what <session> said over the bot: …`). Speech that is not for the bot (someone in the room
+  inventions: subtitle credits when they are all that was heard (also followed by "Vielen
+  Dank."), a credit word with a broadcaster ("Mit Untertitel im Auftrag des ZDF, 2020",
+  "Copyright WDR 2021"), a broadcaster with a year ("SWR 2020"), the community credits
+  ("Untertitelung aufgrund der Amara.org-Community", "Napisy stworzone przez …"), a bare
+  "Untertitel" or "Copyright", a farewell to viewers; never a question with "?" ("Untertitel
+  von Netflix, wie schalte ich die ein?") nor a broadcaster alone ("ARD und ZDF", "BBC": an
+  answer to the bot) (`went on: no question …`; after the bot, `no question: N characters,
+  <why>`). When Whisper fails on what was said over the bot, it is written down again for the
+  answer, and only then judged as above (`could not write down what <session> said over the
+  bot: …`). Speech that is not for the bot (someone in the room
   talking to the person) holds it as long as they speak, and is then asked as a question; when
   the bot waited for a person (it began while they spoke), it keeps waiting through their next
   sentences and a cut after 30 s of speech, and says the answer when they are done.
@@ -319,9 +324,10 @@ its name greets, its engine answers. When they start the call, AI in Talk
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
   other questions. The call's language changes with a question of four words or more in
-  another, or a shorter one that asks for a language by name ("Auf Deutsch", "In English",
-  "Po polsku"), to that language; "Okay, stop", "No." or "Thank you." keep it, however sure
-  Whisper is of their English.
+  another, or a shorter one that asks for a language ("Auf Deutsch", "In English", "Po
+  polsku", "English, please"), to that language; not a question ("Kannst du Englisch?") nor
+  a negation ("Nicht auf Englisch!"), and "Okay, stop", "No." or "Thank you." keep it, however
+  sure Whisper is of their English.
   Piper speaks the answer (the call's voice), sentence by sentence (not split at "z. B." or
   "e.g."): the first is made alone and heard while the rest is made, the others three at a
   time as soon as the one before is queued. What has no word to say (a Markdown rule "---",
@@ -330,7 +336,7 @@ its name greets, its engine answers. When they start the call, AI in Talk
   answer: nothing in it to say`), as is a question that fails in any other way (`could not
   answer: …`, or `could not write down …` when Whisper failed on all of it; a question that
   stopped the bot keeps its first transcript), and the next one is answered. Emoji are left
-  out, signs such as "C♯" or "♀" are kept. After each answer the
+  out, signs such as "C♯", "♥" or "♀" are kept. After each answer the
   log says `said 4/4 parts, gaps 0.0 s, late up to 20 ms, 0 frames taken for its echo`: gaps
   are silence while sentences were still being made (a busy CPU), the lateness how late the
   audio track was woken at most (late by more than 0.2 s, it skips ahead instead of sending a

@@ -36,7 +36,7 @@ QUESTION = "Was ist die Hauptstadt von Deutschland?"
 ANSWER = ("Die Hauptstadt von Deutschland ist Berlin. Sie liegt im Nordosten des Landes an der Spree. "
           "Seit 1990 ist sie wieder die Hauptstadt des ganzen Landes. Dort sitzen der Bundestag und die Regierung. "
           "Am bekanntesten ist wohl das Brandenburger Tor.")
-LAST_SENTENCE = "am bekanntesten"
+LAST_SENTENCE = "am bekanntesten"  # its beginning; its second word is the anchor
 LAST_WORD = "brandenburger"
 
 
@@ -54,14 +54,22 @@ def verdict(asked, heard, log):
         return "the bot stopped speaking"
     if "said %d/%d parts" % (parts, parts) not in " ".join(log):
         return "the bot did not say every part of the answer"
-    if "berlin" not in heard or LAST_SENTENCE not in heard:
+    if "berlin" not in heard:
         return "the caller did not hear the whole answer"
-    # The last word among the six after its last sentence's beginning (not at the recording's
-    # end, where Whisper may add a credit to the silence).
-    start = max(i for i in range(len(words) - 1) if words[i:i + 2] == LAST_SENTENCE.split())
-    if not any(difflib.SequenceMatcher(None, word, LAST_WORD).ratio() >= 0.6 for word in words[start + 2:start + 8]):
+    # The last word among the six after the last sentence's beginning, found roughly ("An
+    # bekanntesten", "bekanntestenist": Whisper's spelling varies), so that a credit Whisper adds
+    # to the silence at the recording's end cannot hide it; without it, among the last six.
+    anchor = LAST_SENTENCE.split()[-1]
+    start = max((i for i, word in enumerate(words) if close(word, anchor)), default=None)
+    window = words[start + 1:start + 7] if start is not None else words[-6:]
+    if not any(close(word, LAST_WORD) for word in window):
         return "the caller did not hear the answer's last words"
     return ""
+
+
+def close(word, wanted):
+    """Whether Whisper's word is the wanted one, roughly (a misspelling, a word glued on)."""
+    return difflib.SequenceMatcher(None, word, wanted).ratio() >= 0.6
 
 
 def settings():
