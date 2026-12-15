@@ -324,10 +324,13 @@ its name greets, its engine answers. When they start the call, AI in Talk
   `call` (short answers meant to be heard, web search where the engine has it), as one
   remembered conversation: the same engine, limits and groups (`ai_groups`) as the person's
   other questions. The call's language changes with a question of four words or more in
-  another, or a shorter one that asks for a language ("Auf Deutsch", "In English", "Po
-  polsku", "English, please"), to that language; not a question ("Kannst du Englisch?") nor
-  a negation ("Nicht auf Englisch!"), and "Okay, stop", "No." or "Thank you." keep it, however
-  sure Whisper is of their English.
+  another. A shorter one changes it when it asks for a language: "auf", "in" or "po" before
+  its name, or the name alone with "please", "bitte" or "proszę" ("Auf Deutsch", "In English",
+  "Po polsku", "English, please"); or when it names one language and Whisper heard it in that
+  language ("Speak English", "Sprich Deutsch!", "Przejdź na polski"), also as a correction ("No,
+  in English!", "Nie, po polsku!"). Not a question ("Kannst du Englisch?"), not a name with a
+  negation right before it ("Nicht auf Englisch!", "No German, please."), and "Okay, stop",
+  "No." or "Thank you." keep the language, however sure Whisper is of their English.
   Piper speaks the answer (the call's voice), sentence by sentence (not split at "z. B." or
   "e.g."): the first is made alone and heard while the rest is made, the others three at a
   time as soon as the one before is queued. What has no word to say (a Markdown rule "---",

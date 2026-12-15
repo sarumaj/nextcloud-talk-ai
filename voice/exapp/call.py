@@ -107,23 +107,40 @@ LANGUAGE_NAMES = {"de": ("deutsch", "german", "niemiecku", "niemiecki"), "en": (
 # question ("Kannst du Englisch?") nor with a negation ("Nicht auf Englisch!").
 LANGUAGE_BEFORE = ("auf", "in", "po")
 POLITE = {"please", "bitte", "proszę", "now", "jetzt", "teraz"}
-NEGATIONS = {"nicht", "kein", "keine", "no", "not", "nie", "bez", "never", "nie"}
+# A negation right before the name, or before auf/in/po ("Nicht auf Englisch", "No German"),
+# blocks it; one set apart by a comma ("No, in English!", "Nie, po polsku!") is a correction.
+NEGATIONS = {"nicht", "kein", "keine", "no", "not", "nie", "bez", "never"}
 
 
-def language_asked(text):
-    """The language a short utterance asks for ("Auf Deutsch, bitte", "In English", "Po
-    polsku", "English, please"), or None."""
-    if text.rstrip(" .!").endswith("?"):
+def asked_question(text):
+    """Whether a transcript ends as a question ("?", also "?…", "? ." )."""
+    return text.rstrip(" .!…").endswith("?")
+
+
+def language_asked(text, found=None):
+    """The language a short utterance asks for, or None: "auf", "in" or "po" before its name,
+    or the name alone with "please" ("Auf Deutsch, bitte", "Po polsku", "English, please");
+    or the one language it names when Whisper heard it in that language too ("Speak English",
+    "Sprich Deutsch!", "Przejdź na polski"). Never a question ("Kannst du Englisch?"), nor a
+    name a negation stands right before ("Nicht auf Englisch!", "No German, please.")."""
+    if asked_question(text):
         return None
-    said = collapsed(words(text))
-    if any(word in NEGATIONS for word in said):
-        return None
-    asked = set()
-    for i, word in enumerate(said):
+    tokens = re.findall(r"[^\W_]+|[,;:–—-]", unicodedata.normalize("NFC", text).lower())
+    named, requested = set(), set()
+    for i, token in enumerate(tokens):
         for code, names in LANGUAGE_NAMES.items():
-            if word in names and ((i > 0 and said[i - 1] in LANGUAGE_BEFORE) or (i == 0 and set(said[1:]) <= POLITE)):
-                asked.add(code)
-    return asked.pop() if len(asked) == 1 else None
+            if token not in names:
+                continue
+            before = i - 1 - (i > 0 and tokens[i - 1] in LANGUAGE_BEFORE)
+            if before >= 0 and tokens[before] in NEGATIONS:
+                continue  # "nicht auf Englisch", "no German"
+            named.add(code)
+            rest = [t for t in tokens[i + 1:] if t not in ",;:–—-"]
+            if (i > 0 and tokens[i - 1] in LANGUAGE_BEFORE) or (i == 0 and set(rest) <= POLITE):
+                requested.add(code)
+    if len(requested) == 1:
+        return requested.pop()
+    return found if len(named) == 1 and found in named and not requested else None
 # Once the utterance ended, the bot goes on after this long, whatever Whisper says by then; a
 # question still drops the rest of the answer when its transcript comes.
 JUDGE_SECONDS = 1.0
@@ -193,7 +210,8 @@ INVENTIONS = [re.compile(pattern) for pattern in (
     r"^(?:dziękuję|dzięki)\s+za\s+(?:uwagę|obejrzenie)$",
 )]
 # What may follow a credit in the same transcript ("… ZDF, 2020. Vielen Dank.").
-AFTER_CREDIT = re.compile(r"^(?:vielen\s+)?dank(?:e)?(?:\s+schön)?$|^thanks?(?:\s+you)?$|^dziękuję$")
+AFTER_CREDIT = re.compile(r"^(?:vielen\s+)?dank(?:e)?(?:\s+schön)?$|^thanks?(?:\s+you)?$|^dziękuję$|^tschüss$|^bye(?:\s+bye)?$"
+                          r"|^bis\s+zum\s+nächsten\s+mal$|^do\s+zobaczenia$")
 # What Whisper writes for a breath, a laugh or a sigh, when that is all of it: while the bot
 # talks no question (else it may be the person's thanks or goodbye).
 BREATHS = {"you", "thank you", "thanks", "bye", "danke", "tschüss", "dziękuję", "dzięki"}
@@ -271,14 +289,14 @@ def invented(text):
     text = unicodedata.normalize("NFC", text).strip()
     if not re.search(r"\w", text):
         return True
-    if text.rstrip(" .!").endswith("?"):
+    if asked_question(text):
         return False
     plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s©:]", " ", text.lower())).strip()
     once = " ".join(collapsed(plain.split()))
     if any(pattern.match(t) for pattern in INVENTIONS for t in (plain, once)):
         return True
     pieces = split_sentences(text)
-    return len(pieces) > 1 and invented(pieces[0]) and all(
+    return len(pieces) > 1 and bool(re.search(r"\w", pieces[0])) and invented(pieces[0]) and all(
         invented(piece) or AFTER_CREDIT.match(" ".join(words(piece))) for piece in pieces[1:])
 
 
@@ -498,6 +516,7 @@ class Speech:  # pylint: disable=too-many-instance-attributes
             self.in_part = False
             if resume:
                 self.pausers.clear()
+                self.stamps.clear()
 
     def drop(self, answer):
         """The rest of that answer is not said (what is queued of it, and what of it is still
@@ -887,7 +906,7 @@ class Hearing:  # pylint: disable=too-many-instance-attributes
                 if other is not None:
                     self.chosen = other
                 else:
-                    self.chosen = "playing" if (talking and not speech.held()) or speech.level() > 0 else None
+                    self.chosen = "playing" if talking and not speech.held() else None
             self.hold(talking)
         if heard.confirmed or (self.segmenter.speech is not None and self.segmenter.confirmed):
             # Also after the hold ran out (it is speech after all), and when the bot begins to
@@ -1407,7 +1426,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
                 continue
             self.recent.append((at, heard.get("session"), said))
             if len(said) < LANGUAGE_WORDS:
-                found = language_asked(text) or self.language  # too short to tell, unless it asks for one
+                found = language_asked(text, found) or self.language  # too short to tell, unless it asks for one
             texts.append(text)
             language = language or found
         text = " ".join(texts).strip()

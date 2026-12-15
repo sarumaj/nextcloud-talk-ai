@@ -23,6 +23,11 @@
   is an answer, not a credit; "Untertitelung aufgrund der Amara.org-Community" and "Napisy
   stworzone przez …" are credits again. Card suits are said; the echo level in the log stops at
   40 dB.
+- **calls:** an answer the bot waited to say (someone was speaking as it came) is no longer
+  dropped by a question that follows a third person's cough. Short requests for another
+  language that Whisper also heard in it switch again ("Speak English", "Sprich Deutsch!",
+  "No, in English!"). A thanks after a hesitation ("... Danke.") is answered again; a credit
+  followed by "Tschüss" or "Bis zum nächsten Mal" is an invention.
 
 ## 1.4.1 - 2026-12-14
 
