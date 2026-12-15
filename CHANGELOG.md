@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.3 - 2026-12-15
+
 ### Fixed
 
 - **calls:** a short request for another language said in the call's own language switches
