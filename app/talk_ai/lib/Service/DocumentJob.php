@@ -932,22 +932,27 @@ class DocumentJob {
 	 * older tool descriptions and from paths in the chat, and the administrator may have
 	 * moved those folders elsewhere. Other folders stay as they are, and so does a folder
 	 * already in the configured one, so running it again changes nothing (create, delivery
-	 * and "again" each pass the folder through it). $exists tells whether the person already
-	 * has a folder (the target without "./" and slashes); asked only when a rewrite is due.
-	 * A folder in "Talk-AI" that exists (one the person made, as "Talk-AI/Archiv") is
-	 * honoured; "Talk-AI" itself is not (it is the stray folder this rewrite keeps from
-	 * coming back, and with the configured folder inside it, its parent), nor is anything
-	 * when the configured folder is inside "Talk-AI", whose folders then all exist.
+	 * and "again" each pass the folder through it). The target is compared without empty and
+	 * "." segments ("./Talk-AI//Archiv" is "Talk-AI/Archiv").
+	 *
+	 * A target in a folder the person made in "Talk-AI" stays there: its first folder after
+	 * "Talk-AI/" exists ($exists, asked only when a rewrite is due), so "Talk-AI/Archiv/Rechnungen"
+	 * stays in their "Archiv" even when "Rechnungen" is new. A date-shaped first folder
+	 * (YYYY-MM-DD, the bot's own, the same rule HomeLab's move job uses) always moves, existing
+	 * or not, and so does "Talk-AI" itself (the stray folder this keeps from coming back);
+	 * nothing is kept when the configured folder is inside "Talk-AI", whose parent then exists.
 	 *
 	 * @param ?\Closure(string): bool $exists
 	 */
 	public static function legacyFolder(string $folder, string $configured, ?\Closure $exists = null): string {
 		$configured = trim($configured, '/');
-		$bare = trim((string)preg_replace('#^(?:\./)+#', '', ltrim($folder, '/')), '/');
+		$bare = implode('/', array_filter(explode('/', $folder), fn (string $part) => $part !== '' && $part !== '.'));
+		$first = explode('/', $bare)[1] ?? '';
 		if ($configured === '' || $configured === self::DEFAULT_FOLDER
 			|| $bare === $configured || str_starts_with($bare, $configured . '/')
 			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))
-			|| ($exists !== null && $bare !== self::DEFAULT_FOLDER && !str_starts_with($configured, self::DEFAULT_FOLDER . '/') && $exists($bare))) {
+			|| ($exists !== null && $first !== '' && preg_match('/^\d{4}-\d\d-\d\d$/', $first) !== 1
+				&& !str_starts_with($configured, self::DEFAULT_FOLDER . '/') && $exists(self::DEFAULT_FOLDER . '/' . $first))) {
 			return $folder;
 		}
 		return $configured . substr($bare, strlen(self::DEFAULT_FOLDER));

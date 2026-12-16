@@ -145,15 +145,17 @@ class ToolChoiceTest extends TestCase {
 	}
 
 	/**
-	 * A folder in "Talk-AI" the person already has (Talk-AI/Archiv) is theirs and used as asked;
-	 * a stray top-level "Talk-AI" (what the bug left) keeps nothing else from moving.
+	 * A folder in "Talk-AI" the person already has (Talk-AI/Archiv) is theirs and used as asked,
+	 * a new folder in it too; a stray top-level "Talk-AI" and the bot's dated folders in it (what
+	 * the bug left) move, existing or not.
 	 */
 	public function testThePersonsOwnFolderInTalkAiIsHonoured(): void {
-		[$tools, $folders] = $this->folderTools('System/Talk-AI', ['Talk-AI', 'Talk-AI/Archiv']);
-		foreach (['Talk-AI/Archiv', 'Talk-AI/2026-12-16', 'Talk-AI'] as $folder) {
+		[$tools, $folders] = $this->folderTools('System/Talk-AI', ['Talk-AI', 'Talk-AI/Archiv', 'Talk-AI/2026-12-16']);
+		foreach (['Talk-AI/Archiv', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'Talk-AI/2026-12-16', 'Talk-AI/2026-12-17', 'Talk-AI/Neu', 'Talk-AI'] as $folder) {
 			($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $folder]);
 		}
-		$this->assertSame(['Talk-AI/Archiv', 'System/Talk-AI/2026-12-16', 'System/Talk-AI'], $folders->getArrayCopy());
+		$this->assertSame(['Talk-AI/Archiv', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'System/Talk-AI/2026-12-16', 'System/Talk-AI/2026-12-17',
+			'System/Talk-AI/Neu', 'System/Talk-AI'], $folders->getArrayCopy());
 	}
 
 	public function testAToolRuns(): void {

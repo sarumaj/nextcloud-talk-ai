@@ -6,9 +6,10 @@
 
 - **documents:** a folder chosen for documents inside `Talk-AI` (as `Talk-AI/Dokumente`) no
   longer gets its name twice or more when the model names a folder in it, through create,
-  delivery and "again" alike (1.4.4 made `Talk-AI/Dokumente/Dokumente/…`). `./Talk-AI/…` is
-  moved too. A folder in `Talk-AI` the person already has (as `Talk-AI/Archiv`) is used as
-  asked; a new one, as `Talk-AI/<date>`, still goes into the configured folder.
+  delivery and "again" alike (1.4.4 made `Talk-AI/Dokumente/Dokumente/…`). `./Talk-AI/…` and
+  `Talk-AI//…` are moved too. A target in a folder the person made in `Talk-AI` (as
+  `Talk-AI/Archiv`, also `Talk-AI/Archiv/Rechnungen`) is used as asked; a dated one (as
+  `Talk-AI/<date>`, the bot's own) always goes into the configured folder, even if it exists.
 - **docs:** the user guide names the document folder as the administrator's choice, by
   default **Talk-AI**.
 

@@ -415,10 +415,11 @@ scenarios*). The same keys work with `occ config:app:set talk_ai <key> --value â
 - **Document sandbox**: tool calls, time and correction rounds per job, the container's
   limits, the folder for documents, the wait for an answer to a preview. When the folder is
   moved from the default `Talk-AI`, a target folder in `Talk-AI` that the model still names
-  (from paths in older chats) goes into the configured folder instead, unless the person already
-  has that very folder (as `Talk-AI/Archiv`, made by them): then that one is used. A new one (as
-  `Talk-AI/<date>`) and `Talk-AI` itself always move, and so does everything when the folder
-  for documents is itself inside `Talk-AI`.
+  (from paths in older chats) goes into the configured folder instead, unless it is in a folder
+  the person made there (its first folder after `Talk-AI/` exists, as `Talk-AI/Archiv`, so
+  `Talk-AI/Archiv/Rechnungen` stays too): then that one is used. A dated folder (as
+  `Talk-AI/2026-12-16`, the bot's own) and `Talk-AI` itself always move, even if they exist,
+  and so does everything when the folder for documents is itself inside `Talk-AI`.
 - **Retention**: records and memories (90 days), delivered documents (never, by default).
   Document jobs keep nothing of their steps: no protocol, no page images; previews are
   removed (for good, not into the trash bin) when the job ends.
