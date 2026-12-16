@@ -374,6 +374,43 @@ class DocumentJobTest extends TestCase {
 		$this->assertSame('failed', $this->row['status']);
 	}
 
+	/** A target folder under the built-in "Talk-AI" goes to the configured document_folder; others stay. */
+	public function testDeliversLegacyFoldersIntoTheConfiguredFolder(): void {
+		$this->config['document_folder'] = 'System/Talk-AI';
+		$hub = new FakeEngine([
+			function ($call) {
+				$this->sandbox->files['/work/output/x.docx'] = 'DOCX';
+				$call('render_document', ['path' => '/work/output/x.docx']);
+				$call('deliver_file', ['path' => '/work/output/x.docx', 'target_folder' => 'Talk-AI/2026-12-01']);
+				$call('deliver_file', ['path' => '/work/output/x.docx', 'target_folder' => 'Projekte']);
+				$call('deliver_file', ['path' => '/work/output/x.docx']);
+				$call('finish', ['summary' => 'ok']);
+				return 'Done.';
+			},
+		]);
+		$this->job($hub)->run(7);
+		$this->assertSame(['System/Talk-AI/2026-12-01', 'Projekte', 'System/Talk-AI/' . date('Y-m-d')], array_column($this->delivered, 0));
+		$this->assertStringContainsString('default System/Talk-AI/' . date('Y-m-d'), end($hub->requests)->tools['deliver_file']['description']);
+	}
+
+	/** A job queued before the folder moved still names "Talk-AI": it is delivered into the configured folder. */
+	public function testAnOlderJobsFolderMovesToo(): void {
+		$this->config['document_folder'] = 'System/Talk-AI';
+		$hub = new FakeEngine([
+			function ($call) {
+				$this->sandbox->files['/work/output/x.docx'] = 'DOCX';
+				$call('render_document', ['path' => '/work/output/x.docx']);
+				$call('deliver_file', ['path' => '/work/output/x.docx']);
+				$call('finish', ['summary' => 'ok']);
+				return 'Done.';
+			},
+		]);
+		$job = $this->job($hub);
+		$this->row['options']['folder'] = 'Talk-AI/2026-12-01';
+		$job->run(7);
+		$this->assertSame('System/Talk-AI/2026-12-01', $this->delivered[0][0]);
+	}
+
 	public function testWithoutImageInputGivesThePagesText(): void {
 		$hub = new FakeEngine([
 			function ($call) {

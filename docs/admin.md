@@ -413,7 +413,9 @@ scenarios*). The same keys work with `occ config:app:set talk_ai <key> --value â
 - **Quotas**: document jobs, seconds and (estimated) tokens per person and day; costs
   per million tokens for the statistics.
 - **Document sandbox**: tool calls, time and correction rounds per job, the container's
-  limits, the folder for documents, the wait for an answer to a preview.
+  limits, the folder for documents, the wait for an answer to a preview. When the folder is
+  moved from the default `Talk-AI`, a target folder in `Talk-AI` that the model still names
+  (from paths in older chats) goes into the configured folder instead.
 - **Retention**: records and memories (90 days), delivered documents (never, by default).
   Document jobs keep nothing of their steps: no protocol, no page images; previews are
   removed (for good, not into the trash bin) when the job ends.

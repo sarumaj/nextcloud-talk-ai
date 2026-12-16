@@ -1205,7 +1205,8 @@ class Reply {
 				. (implode(', ', array_map(fn ($s) => $s['name'], $this->policy->styles($uid))) ?: 'none') . ' (or "none").';
 		}
 		$name = preg_replace('/\.(docx|odt|xlsx|ods|pptx|odp|pdf|png|svg|webp|jpe?g)$/i', '', self::fileName((string)($args['name'] ?? 'Document'))) ?: 'Document';
-		$folder = trim(str_replace('..', '', (string)($args['target_folder'] ?? '')), '/');
+		$folder = DocumentJob::legacyFolder(trim(str_replace('..', '', (string)($args['target_folder'] ?? '')), '/'),
+			DocumentJob::configuredFolder($this->appConfig));
 		$id = $this->jobs->add($uid, $this->room->getToken(), $this->messageId, $format, $name, mb_substr($task, 0, 20000), [
 			'inputs' => array_slice($ids, 0, 10), 'folder' => $folder, 'style' => $style] + $previous);
 		$ahead = count($this->jobs->queued(50)) - 1;
@@ -1464,7 +1465,8 @@ class Reply {
 					'format' => ['type' => 'string', 'enum' => [...self::BUILD_FORMATS, ...DocumentJob::IMAGES]],
 					'name' => ['type' => 'string', 'description' => 'File name without extension, e.g. "Protokoll Teamsitzung 2026-10-15"'],
 					'file_ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Input files: templates, data, the document to change'],
-					'target_folder' => ['type' => 'string', 'description' => 'A folder in the person\'s files (default Talk-AI/<date>)'],
+					'target_folder' => ['type' => 'string', 'description' => 'A folder in the person\'s files (default '
+						. DocumentJob::configuredFolder($this->appConfig) . '/<date>)'],
 					'style' => ['type' => 'string', 'description' => 'A house style by name, "none" for none; empty: the person\'s default house style'],
 				], 'required' => ['task', 'format', 'name']],
 				'run' => fn (string $uid, array $args) => $this->createDocument($uid, $args),
