@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- **documents:** with the folder for documents moved (as `System/Talk-AI`), `create_document`
+  no longer tells the model `Talk-AI/<date>`, which it then named and so made `Talk-AI` again
+  at the top of people's files: the tool names the configured folder, and a target folder in
+  `Talk-AI` (from paths in older chats) goes into the configured folder, in `create_document` as
+  in the sandbox's `deliver_file`.
+
 ## 1.4.3 - 2026-12-15
 
 ### Fixed

@@ -52,6 +52,8 @@ class DocumentJob {
 	private const TEXT_LIMIT = 30000;
 	/** Images a job can build: drawn with code (SVG, Pillow, ImageMagick, matplotlib, Graphviz). */
 	public const IMAGES = ['png', 'svg', 'webp', 'jpg'];
+	/** The app's own default for document_folder. */
+	public const DEFAULT_FOLDER = 'Talk-AI';
 	private const OFFICE = ['docx', 'odt', 'doc', 'dotx', 'ott', 'rtf', 'xlsx', 'ods', 'xls', 'xltx', 'ots', 'pptx', 'odp', 'ppt', 'potx', 'otp'];
 
 	private array $job = [];
@@ -634,7 +636,8 @@ class DocumentJob {
 		if (pathinfo($name, PATHINFO_EXTENSION) !== $extension) {
 			$name .= '.' . $extension;
 		}
-		$folder = $folder !== '' ? $folder : ((string)($this->job['folder'] ?? '') ?: $this->folder());
+		$folder = $folder !== '' ? self::legacyFolder($folder, self::configuredFolder($this->appConfig))
+			: ((string)($this->job['folder'] ?? '') ?: $this->folder());
 		$this->setStatus('📤 ' . $this->say('Delivering', $name));
 		$stored = $this->conversation->deliver($this->room, (string)$this->job['userId'], $folder, $name, $data);
 		$this->conversation->postFile($this->room, $stored, (int)$this->job['messageId']);
@@ -865,7 +868,7 @@ class DocumentJob {
 		}
 		try {
 			$dir = $this->rootFolder->getUserFolder((string)$this->job['userId']);
-			foreach (explode('/', trim($this->appConfig->getValueString(Application::APP_ID, 'document_folder', 'Talk-AI'), '/') . '/.previews/' . (int)$this->job['id']) as $part) {
+			foreach (explode('/', self::configuredFolder($this->appConfig) . '/.previews/' . (int)$this->job['id']) as $part) {
 				$dir = $dir->nodeExists($part) ? $dir->get($part) : $dir->newFolder($part);
 			}
 			$this->previewFolder = $dir instanceof Folder ? $dir : null;
@@ -913,7 +916,28 @@ class DocumentJob {
 	}
 
 	private function folder(): string {
-		return trim($this->appConfig->getValueString(Application::APP_ID, 'document_folder', 'Talk-AI'), '/') . '/' . date('Y-m-d');
+		return self::configuredFolder($this->appConfig) . '/' . date('Y-m-d');
+	}
+
+	/** document_folder without its slashes. */
+	public static function configuredFolder(\OCP\IAppConfig $appConfig): string {
+		return trim($appConfig->getValueString(Application::APP_ID, 'document_folder', self::DEFAULT_FOLDER), '/');
+	}
+
+	/**
+	 * A target folder the model gave, with the built-in default "Talk-AI" (or a folder in
+	 * it) moved to the configured document_folder: the model knows "Talk-AI/<date>" from
+	 * older tool descriptions and from paths in the chat, and the administrator may have
+	 * moved those folders elsewhere. Other folders stay as they are.
+	 */
+	public static function legacyFolder(string $folder, string $configured): string {
+		$configured = trim($configured, '/');
+		$bare = trim($folder, '/');
+		if ($configured === '' || $configured === self::DEFAULT_FOLDER
+			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))) {
+			return $folder;
+		}
+		return $configured . substr($bare, strlen(self::DEFAULT_FOLDER));
 	}
 
 	private function setting(string $key, int $default): int {

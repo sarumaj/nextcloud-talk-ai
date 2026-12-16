@@ -30,13 +30,13 @@ use Psr\Log\NullLogger;
 
 /** Which tools go with a question: all that are allowed, always the same, for the prompt cache. */
 class ToolChoiceTest extends TestCase {
-	private function tools(array $features = []): array {
+	private function tools(array $features = [], ?\OCP\IAppConfig $appConfig = null, ?Jobs $jobs = null): array {
 		$reply = new Reply($this->createStub(Conversation::class), $this->createStub(TextExtractor::class), $this->createStub(OdtWriter::class),
 			$this->createStub(OdsWriter::class), $this->createStub(OdpWriter::class), $this->createStub(Office::class), $this->createStub(Bot::class),
 			$this->createStub(Web::class), $this->createStub(Calendar::class), $this->createStub(Harvester::class), $this->createStub(Requests::class), $this->createStub(Actions::class),
-			$this->createStub(Capabilities::class), $this->createStub(\OCA\TalkAi\Ai\Hub::class), $this->createStub(Sandbox::class), $this->createStub(Dispatcher::class), $this->createStub(Jobs::class),
+			$this->createStub(Capabilities::class), $this->createStub(\OCA\TalkAi\Ai\Hub::class), $this->createStub(Sandbox::class), $this->createStub(Dispatcher::class), $jobs ?? $this->createStub(Jobs::class),
 			$this->createStub(Policy::class), $this->createStub(Confirmations::class), new FakeProgress(), $this->createStub(\OCP\IConfig::class),
-			$this->createStub(\OCP\IAppConfig::class), new EnglishTexts(), new NullLogger());
+			$appConfig ?? $this->createStub(\OCP\IAppConfig::class), new EnglishTexts(), new NullLogger());
 		$set = function (string $name, mixed $value) use ($reply): void {
 			$p = new \ReflectionProperty(Reply::class, $name);
 			$p->setValue($reply, $value);
@@ -82,6 +82,34 @@ class ToolChoiceTest extends TestCase {
 		$this->assertContains('svg', $create['input']['properties']['format']['enum']);
 		$this->assertStringContainsString('Unknown format', ($create['run'])('ewa', ['task' => 'x', 'format' => 'bmp', 'name' => 'x']));
 		$this->assertStringContainsString('"Water cycle.jpg"', ($create['run'])('ewa', ['task' => 'A diagram', 'format' => 'JPEG', 'name' => 'Water cycle.jpeg']));
+	}
+
+	/**
+	 * With document_folder moved (HomeLab: "System/Talk-AI"), the tool names that folder, and a
+	 * folder under the built-in "Talk-AI" (from older descriptions or paths in the chat) is
+	 * moved there, so "Talk-AI" does not come back at the top of the person's files.
+	 */
+	public function testDocumentsGoToTheConfiguredFolder(): void {
+		$appConfig = $this->createStub(\OCP\IAppConfig::class);
+		$appConfig->method('getValueString')->willReturnCallback(fn ($app, $key, $default = '') => $key === 'document_folder' ? '/System/Talk-AI/' : $default);
+		$folders = [];
+		$jobs = $this->createStub(Jobs::class);
+		$jobs->method('add')->willReturnCallback(function ($user, $token, $message, $format, $name, $task, $options) use (&$folders) {
+			$folders[] = $options['folder'];
+			return 1;
+		});
+		$jobs->method('queued')->willReturn([]);
+		$create = $this->tools([], $appConfig, $jobs)['create_document'];
+		$this->assertSame('A folder in the person\'s files (default System/Talk-AI/<date>)', $create['input']['properties']['target_folder']['description']);
+		foreach (['Talk-AI/2026-12-16', 'Talk-AI', '/Talk-AI/2026-12-16/', 'Projekte/Talk-AI/2026', 'Talk-AI-alt/2026', 'System/Talk-AI/2026-12-16', ''] as $folder) {
+			($create['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $folder]);
+		}
+		$this->assertSame(['System/Talk-AI/2026-12-16', 'System/Talk-AI', 'System/Talk-AI/2026-12-16', 'Projekte/Talk-AI/2026', 'Talk-AI-alt/2026',
+			'System/Talk-AI/2026-12-16', ''], $folders);
+
+		$default = $this->createStub(\OCP\IAppConfig::class);
+		$default->method('getValueString')->willReturnCallback(fn ($app, $key, $default = '') => $default);
+		$this->assertSame('A folder in the person\'s files (default Talk-AI/<date>)', $this->tools([], $default)['create_document']['input']['properties']['target_folder']['description']);
 	}
 
 	public function testAToolRuns(): void {
