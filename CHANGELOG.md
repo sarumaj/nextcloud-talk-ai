@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.5 - 2026-12-16
+
 ### Fixed
 
 - **documents:** a folder chosen for documents inside `Talk-AI` (as `Talk-AI/Dokumente`) no
