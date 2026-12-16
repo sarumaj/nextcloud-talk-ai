@@ -932,8 +932,8 @@ class DocumentJob {
 	 * older tool descriptions and from paths in the chat, and the administrator may have
 	 * moved those folders elsewhere. Other folders stay as they are, and so does a folder
 	 * already in the configured one, so running it again changes nothing (create, delivery
-	 * and "again" each pass the folder through it). The target is compared without empty and
-	 * "." segments ("./Talk-AI//Archiv" is "Talk-AI/Archiv").
+	 * and "again" each pass the folder through it). The target is compared without empty, "."
+	 * and ".." segments ("./Talk-AI//Archiv" is "Talk-AI/Archiv"; delivery drops them too).
 	 *
 	 * A target in a folder the person made in "Talk-AI" stays there: its first folder after
 	 * "Talk-AI/" exists ($exists, asked only when a rewrite is due), so "Talk-AI/Archiv/Rechnungen"
@@ -946,13 +946,16 @@ class DocumentJob {
 	 */
 	public static function legacyFolder(string $folder, string $configured, ?\Closure $exists = null): string {
 		$configured = trim($configured, '/');
-		$bare = implode('/', array_filter(explode('/', $folder), fn (string $part) => $part !== '' && $part !== '.'));
-		$first = explode('/', $bare)[1] ?? '';
+		$bare = implode('/', array_filter(explode('/', $folder), fn (string $part) => !in_array($part, ['', '.', '..'], true)));
 		if ($configured === '' || $configured === self::DEFAULT_FOLDER
 			|| $bare === $configured || str_starts_with($bare, $configured . '/')
-			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))
-			|| ($exists !== null && $first !== '' && preg_match('/^\d{4}-\d\d-\d\d$/', $first) !== 1
-				&& !str_starts_with($configured, self::DEFAULT_FOLDER . '/') && $exists(self::DEFAULT_FOLDER . '/' . $first))) {
+			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))) {
+			return $folder;
+		}
+		// Only now is $bare "Talk-AI" or "Talk-AI/<first>/…", so its second segment is <first>.
+		$first = explode('/', $bare)[1] ?? '';
+		if ($exists !== null && $first !== '' && preg_match('/^\d{4}-\d\d-\d\d$/', $first) !== 1
+			&& !str_starts_with($configured, self::DEFAULT_FOLDER . '/') && $exists(self::DEFAULT_FOLDER . '/' . $first)) {
 			return $folder;
 		}
 		return $configured . substr($bare, strlen(self::DEFAULT_FOLDER));

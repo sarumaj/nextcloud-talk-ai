@@ -435,8 +435,10 @@ class DocumentJobTest extends TestCase {
 		$this->delivered = [];
 		$this->config['document_folder'] = 'System/Talk-AI';
 		$this->existingFolders = ['Talk-AI', 'Talk-AI/Archiv', 'Talk-AI/2026-12-16'];
-		$this->job($deliver(['Talk-AI/2026-12-16', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'Talk-AI']))->run(7);
-		$this->assertSame(['System/Talk-AI/2026-12-16', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'System/Talk-AI'], array_column($this->delivered, 0));
+		$this->job($deliver(['Talk-AI/2026-12-16', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'Talk-AI', 'Talk-AI/..']))->run(7);
+		// "Talk-AI/.." is "Talk-AI" to the check (and to delivery, which drops ".."): it moves.
+		$this->assertSame(['System/Talk-AI/2026-12-16', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'System/Talk-AI', 'System/Talk-AI'],
+			array_column($this->delivered, 0));
 	}
 
 	/** A job queued before the folder moved still names "Talk-AI": it is delivered into the configured folder. */
