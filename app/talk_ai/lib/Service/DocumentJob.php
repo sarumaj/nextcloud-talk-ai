@@ -636,8 +636,9 @@ class DocumentJob {
 		if (pathinfo($name, PATHINFO_EXTENSION) !== $extension) {
 			$name .= '.' . $extension;
 		}
-		$folder = $folder !== '' ? self::legacyFolder($folder, self::configuredFolder($this->appConfig))
-			: ((string)($this->job['folder'] ?? '') ?: $this->folder());
+		// The job's folder too: a job queued before the folder moved may still name "Talk-AI".
+		$folder = self::legacyFolder($folder !== '' ? $folder : (string)($this->job['folder'] ?? ''), self::configuredFolder($this->appConfig))
+			?: $this->folder();
 		$this->setStatus('📤 ' . $this->say('Delivering', $name));
 		$stored = $this->conversation->deliver($this->room, (string)$this->job['userId'], $folder, $name, $data);
 		$this->conversation->postFile($this->room, $stored, (int)$this->job['messageId']);
