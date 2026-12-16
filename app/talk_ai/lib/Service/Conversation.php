@@ -241,7 +241,8 @@ class Conversation {
 		try {
 			$folder = $this->userFolder($userId);
 			return $folder->nodeExists($path) && $folder->get($path) instanceof Folder;
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
+			$this->logger->debug('AI bot: could not look for the folder ' . $path . ' of ' . $userId . ': ' . $e->getMessage());
 			return false;
 		}
 	}

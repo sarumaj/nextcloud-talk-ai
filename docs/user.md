@@ -20,8 +20,8 @@ lists what it can do here.
   monthly sums as formulas and a chart from this CSV", "add a chapter on costs to this
   report". It takes a few minutes; a status message shows the progress, a preview comes
   before delivery (answer "ok" or with a correction), "stop" cancels. The file appears
-  in the chat and in your document folder (**Talk-AI** unless the administrator chose
-  another); "again, but shorter" repeats it with changes.
+  in the chat and in your document folder (**Talk-AI** unless the administrator chose a
+  different one); "again, but shorter" repeats it with changes.
 - **Images**: "a flowchart of how we order supplies", "an invitation to the summer party,
   A5", "label the parts on this photo". Drawn with code, the same way as bigger documents;
   PNG by default, SVG to edit or scale. It does not make photos or pictures of real people.

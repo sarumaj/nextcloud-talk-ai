@@ -639,7 +639,7 @@ class DocumentJob {
 		// The job's folder too: a job queued before the folder moved may still name "Talk-AI".
 		$userId = (string)$this->job['userId'];
 		$folder = self::legacyFolder($folder !== '' ? $folder : (string)($this->job['folder'] ?? ''), self::configuredFolder($this->appConfig),
-			fn () => $this->conversation->hasFolder($userId, self::DEFAULT_FOLDER)) ?: $this->folder();
+			fn (string $path) => $this->conversation->hasFolder($userId, $path)) ?: $this->folder();
 		$this->setStatus('📤 ' . $this->say('Delivering', $name));
 		$stored = $this->conversation->deliver($this->room, (string)$this->job['userId'], $folder, $name, $data);
 		$this->conversation->postFile($this->room, $stored, (int)$this->job['messageId']);
@@ -932,19 +932,22 @@ class DocumentJob {
 	 * older tool descriptions and from paths in the chat, and the administrator may have
 	 * moved those folders elsewhere. Other folders stay as they are, and so does a folder
 	 * already in the configured one, so running it again changes nothing (create, delivery
-	 * and "again" each pass the folder through it). $hasOwn tells whether the person has a
-	 * top-level "Talk-AI" folder of their own; asked only when a rewrite is due, and then
-	 * that folder is honoured.
+	 * and "again" each pass the folder through it). $exists tells whether the person already
+	 * has a folder (the target without "./" and slashes); asked only when a rewrite is due.
+	 * A folder in "Talk-AI" that exists (one the person made, as "Talk-AI/Archiv") is
+	 * honoured; "Talk-AI" itself is not (it is the stray folder this rewrite keeps from
+	 * coming back, and with the configured folder inside it, its parent), nor is anything
+	 * when the configured folder is inside "Talk-AI", whose folders then all exist.
 	 *
-	 * @param ?\Closure(): bool $hasOwn
+	 * @param ?\Closure(string): bool $exists
 	 */
-	public static function legacyFolder(string $folder, string $configured, ?\Closure $hasOwn = null): string {
+	public static function legacyFolder(string $folder, string $configured, ?\Closure $exists = null): string {
 		$configured = trim($configured, '/');
 		$bare = trim((string)preg_replace('#^(?:\./)+#', '', ltrim($folder, '/')), '/');
 		if ($configured === '' || $configured === self::DEFAULT_FOLDER
 			|| $bare === $configured || str_starts_with($bare, $configured . '/')
 			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))
-			|| ($hasOwn !== null && $hasOwn())) {
+			|| ($exists !== null && $bare !== self::DEFAULT_FOLDER && !str_starts_with($configured, self::DEFAULT_FOLDER . '/') && $exists($bare))) {
 			return $folder;
 		}
 		return $configured . substr($bare, strlen(self::DEFAULT_FOLDER));

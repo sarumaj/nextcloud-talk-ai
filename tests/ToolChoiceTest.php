@@ -86,15 +86,15 @@ class ToolChoiceTest extends TestCase {
 
 	/**
 	 * create_document and redo_document with document_folder set to $configured and the
-	 * person's own top-level "Talk-AI" there or not: the tools, and the folders the jobs got.
+	 * person's folders $existing: the tools, and the folders the jobs got.
 	 *
 	 * @return array{0: array, 1: \ArrayObject<int, string>}
 	 */
-	private function folderTools(string $configured, bool $hasOwn = false): array {
+	private function folderTools(string $configured, array $existing = []): array {
 		$appConfig = $this->createStub(\OCP\IAppConfig::class);
 		$appConfig->method('getValueString')->willReturnCallback(fn ($app, $key, $default = '') => $key === 'document_folder' ? $configured : $default);
 		$conversation = $this->createStub(Conversation::class);
-		$conversation->method('hasFolder')->willReturnCallback(fn ($user, $path) => $hasOwn && $path === 'Talk-AI');
+		$conversation->method('hasFolder')->willReturnCallback(fn ($user, $path) => in_array($path, $existing, true));
 		$folders = new \ArrayObject();
 		$jobs = $this->createStub(Jobs::class);
 		$jobs->method('add')->willReturnCallback(function ($user, $token, $message, $format, $name, $task, $options) use ($folders) {
@@ -131,7 +131,8 @@ class ToolChoiceTest extends TestCase {
 	/** A folder chosen inside "Talk-AI" gets its name once, however often the folder is passed on (create, then "again"). */
 	public function testAFolderInsideTalkAiIsNotRepeated(): void {
 		foreach (['Talk-AI/Dokumente/2026-12-16' => 'Talk-AI/Dokumente/2026-12-16', 'Talk-AI/2026-12-16' => 'Talk-AI/Dokumente/2026-12-16'] as $given => $expected) {
-			[$tools, $folders] = $this->folderTools('Talk-AI/Dokumente');
+			// After the first delivery "Talk-AI" exists, as the configured folder's parent: no reason to keep a folder there.
+			[$tools, $folders] = $this->folderTools('Talk-AI/Dokumente', ['Talk-AI', 'Talk-AI/Dokumente', 'Talk-AI/2026-12-16']);
 			($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $given]);
 			($tools['redo_document']['run'])('ewa', ['changes' => 'shorter']);
 			($tools['redo_document']['run'])('ewa', ['changes' => 'shorter still']);
@@ -143,11 +144,16 @@ class ToolChoiceTest extends TestCase {
 		$this->assertSame(['System/Talk-AI/2026-12-16', 'System/Talk-AI/2026-12-16'], $folders->getArrayCopy());
 	}
 
-	/** A top-level "Talk-AI" the person still has is theirs: documents asked for there go there. */
-	public function testThePersonsOwnTalkAiFolderIsHonoured(): void {
-		[$tools, $folders] = $this->folderTools('System/Talk-AI', hasOwn: true);
-		($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => 'Talk-AI/Archiv']);
-		$this->assertSame(['Talk-AI/Archiv'], $folders->getArrayCopy());
+	/**
+	 * A folder in "Talk-AI" the person already has (Talk-AI/Archiv) is theirs and used as asked;
+	 * a stray top-level "Talk-AI" (what the bug left) keeps nothing else from moving.
+	 */
+	public function testThePersonsOwnFolderInTalkAiIsHonoured(): void {
+		[$tools, $folders] = $this->folderTools('System/Talk-AI', ['Talk-AI', 'Talk-AI/Archiv']);
+		foreach (['Talk-AI/Archiv', 'Talk-AI/2026-12-16', 'Talk-AI'] as $folder) {
+			($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $folder]);
+		}
+		$this->assertSame(['Talk-AI/Archiv', 'System/Talk-AI/2026-12-16', 'System/Talk-AI'], $folders->getArrayCopy());
 	}
 
 	public function testAToolRuns(): void {
