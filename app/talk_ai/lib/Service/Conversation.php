@@ -220,7 +220,7 @@ class Conversation {
 	 * without Talk's own "shared a file" message, so the bot can post it.
 	 */
 	public function deliver(object $room, string $userId, string $folderPath, string $name, string $data): File {
-		$folder = $this->rootFolder->getUserFolder($userId);
+		$folder = $this->userFolder($userId);
 		foreach (array_filter(explode('/', trim($folderPath, '/')), fn ($p) => $p !== '' && $p !== '.' && $p !== '..') as $part) {
 			$next = $folder->nodeExists($part) ? $folder->get($part) : $folder->newFolder($part);
 			if (!$next instanceof Folder) {
@@ -234,6 +234,20 @@ class Conversation {
 		$file = $folder->newFile($this->freeName($folder, $name), $data);
 		$this->share($room, $userId, $file);
 		return $file;
+	}
+
+	/** Whether the person has this folder in their files (false when their files cannot be read). */
+	public function hasFolder(string $userId, string $path): bool {
+		try {
+			$folder = $this->userFolder($userId);
+			return $folder->nodeExists($path) && $folder->get($path) instanceof Folder;
+		} catch (\Throwable) {
+			return false;
+		}
+	}
+
+	private function userFolder(string $userId): Folder {
+		return $this->rootFolder->getUserFolder($userId);
 	}
 
 	/**

@@ -111,6 +111,8 @@ class DocumentJobTest extends TestCase {
 	/** Preview messages the job removed, and whether its folder for them was deleted. */
 	private int $removedMessages = 0;
 	private bool $previewsDeleted = false;
+	/** Whether the person has a top-level "Talk-AI" folder of their own. */
+	private bool $ownTalkAi = false;
 
 	private function job(FakeEngine $hub, bool $files = false): TestDocumentJob {
 		$this->sandbox = new FakeSandbox();
@@ -132,6 +134,7 @@ class DocumentJobTest extends TestCase {
 			return true;
 		});
 		$conversation->method('previewsOn')->willReturn($files);
+		$conversation->method('hasFolder')->willReturnCallback(fn ($user, $path) => $this->ownTalkAi && $path === 'Talk-AI');
 		$conversation->method('postFile')->willReturn(new \stdClass());
 		$conversation->method('removeMessage')->willReturnCallback(function () {
 			$this->removedMessages++;
@@ -390,7 +393,37 @@ class DocumentJobTest extends TestCase {
 		]);
 		$this->job($hub)->run(7);
 		$this->assertSame(['System/Talk-AI/2026-12-01', 'Projekte', 'System/Talk-AI/' . date('Y-m-d')], array_column($this->delivered, 0));
-		$this->assertStringContainsString('default System/Talk-AI/' . date('Y-m-d'), end($hub->requests)->tools['deliver_file']['description']);
+		$delivered = array_values(array_filter($hub->results, fn ($r) => $r['name'] === 'deliver_file'))[0];
+		$this->assertStringContainsString('Delivered as Files/System/Talk-AI/2026-12-01/', $delivered['content']);
+	}
+
+	/**
+	 * A folder chosen inside "Talk-AI" (Talk-AI/Dokumente) keeps one prefix through create and
+	 * delivery, and a top-level "Talk-AI" the person still has is honoured.
+	 */
+	public function testDeliveryKeepsOnePrefixAndThePersonsOwnFolder(): void {
+		$deliver = fn ($target) => new FakeEngine([
+			function ($call) use ($target) {
+				$this->sandbox->files['/work/output/x.docx'] = 'DOCX';
+				$call('render_document', ['path' => '/work/output/x.docx']);
+				$call('deliver_file', ['path' => '/work/output/x.docx'] + ($target !== null ? ['target_folder' => $target] : []));
+				$call('finish', ['summary' => 'ok']);
+				return 'Done.';
+			},
+		]);
+		$this->config['document_folder'] = 'Talk-AI/Dokumente';
+		foreach ([[null, 'Talk-AI/Dokumente/2026-12-01'], ['Talk-AI/Dokumente/2026-12-02', null], ['./Talk-AI/2026-12-03', null]] as [$target, $stored]) {
+			$job = $this->job($deliver($target));
+			$this->row['options']['folder'] = $stored;
+			$job->run(7);
+		}
+		$this->assertSame(['Talk-AI/Dokumente/2026-12-01', 'Talk-AI/Dokumente/2026-12-02', 'Talk-AI/Dokumente/2026-12-03'], array_column($this->delivered, 0));
+
+		$this->delivered = [];
+		$this->config['document_folder'] = 'System/Talk-AI';
+		$this->ownTalkAi = true;
+		$this->job($deliver('Talk-AI/Archiv'))->run(7);
+		$this->assertSame(['Talk-AI/Archiv'], array_column($this->delivered, 0));
 	}
 
 	/** A job queued before the folder moved still names "Talk-AI": it is delivered into the configured folder. */
