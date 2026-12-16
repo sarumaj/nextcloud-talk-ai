@@ -30,8 +30,8 @@ use Psr\Log\NullLogger;
 
 /** Which tools go with a question: all that are allowed, always the same, for the prompt cache. */
 class ToolChoiceTest extends TestCase {
-	private function tools(array $features = [], ?\OCP\IAppConfig $appConfig = null, ?Jobs $jobs = null): array {
-		$reply = new Reply($this->createStub(Conversation::class), $this->createStub(TextExtractor::class), $this->createStub(OdtWriter::class),
+	private function tools(array $features = [], ?\OCP\IAppConfig $appConfig = null, ?Jobs $jobs = null, ?Conversation $conversation = null): array {
+		$reply = new Reply($conversation ?? $this->createStub(Conversation::class), $this->createStub(TextExtractor::class), $this->createStub(OdtWriter::class),
 			$this->createStub(OdsWriter::class), $this->createStub(OdpWriter::class), $this->createStub(Office::class), $this->createStub(Bot::class),
 			$this->createStub(Web::class), $this->createStub(Calendar::class), $this->createStub(Harvester::class), $this->createStub(Requests::class), $this->createStub(Actions::class),
 			$this->createStub(Capabilities::class), $this->createStub(\OCA\TalkAi\Ai\Hub::class), $this->createStub(Sandbox::class), $this->createStub(Dispatcher::class), $jobs ?? $this->createStub(Jobs::class),
@@ -85,31 +85,77 @@ class ToolChoiceTest extends TestCase {
 	}
 
 	/**
+	 * create_document and redo_document with document_folder set to $configured and the
+	 * person's folders $existing: the tools, and the folders the jobs got.
+	 *
+	 * @return array{0: array, 1: \ArrayObject<int, string>}
+	 */
+	private function folderTools(string $configured, array $existing = []): array {
+		$appConfig = $this->createStub(\OCP\IAppConfig::class);
+		$appConfig->method('getValueString')->willReturnCallback(fn ($app, $key, $default = '') => $key === 'document_folder' ? $configured : $default);
+		$conversation = $this->createStub(Conversation::class);
+		$conversation->method('hasFolder')->willReturnCallback(fn ($user, $path) => in_array($path, $existing, true));
+		$folders = new \ArrayObject();
+		$jobs = $this->createStub(Jobs::class);
+		$jobs->method('add')->willReturnCallback(function ($user, $token, $message, $format, $name, $task, $options) use ($folders) {
+			$folders[] = $options['folder'];
+			return count($folders);
+		});
+		$jobs->method('queued')->willReturn([]);
+		// redo_document finds the latest job with the folder it was given.
+		$jobs->method('ofRoom')->willReturnCallback(fn () => [['id' => count($folders), 'user_id' => 'ewa', 'task' => 'x', 'format' => 'docx', 'name' => 'x',
+			'options' => ['folder' => $folders[count($folders) - 1]], 'delivered' => []]]);
+		return [$this->tools([], $appConfig, $jobs, $conversation), $folders];
+	}
+
+	/**
 	 * With document_folder moved (HomeLab: "System/Talk-AI"), the tool names that folder, and a
 	 * folder under the built-in "Talk-AI" (from older descriptions or paths in the chat) is
 	 * moved there, so "Talk-AI" does not come back at the top of the person's files.
 	 */
 	public function testDocumentsGoToTheConfiguredFolder(): void {
-		$appConfig = $this->createStub(\OCP\IAppConfig::class);
-		$appConfig->method('getValueString')->willReturnCallback(fn ($app, $key, $default = '') => $key === 'document_folder' ? '/System/Talk-AI/' : $default);
-		$folders = [];
-		$jobs = $this->createStub(Jobs::class);
-		$jobs->method('add')->willReturnCallback(function ($user, $token, $message, $format, $name, $task, $options) use (&$folders) {
-			$folders[] = $options['folder'];
-			return 1;
-		});
-		$jobs->method('queued')->willReturn([]);
-		$create = $this->tools([], $appConfig, $jobs)['create_document'];
+		[$tools, $folders] = $this->folderTools('/System/Talk-AI/');
+		$create = $tools['create_document'];
 		$this->assertSame('A folder in the person\'s files (default System/Talk-AI/<date>)', $create['input']['properties']['target_folder']['description']);
-		foreach (['Talk-AI/2026-12-16', 'Talk-AI', '/Talk-AI/2026-12-16/', 'Projekte/Talk-AI/2026', 'Talk-AI-alt/2026', 'System/Talk-AI/2026-12-16', ''] as $folder) {
+		foreach (['Talk-AI/2026-12-16', 'Talk-AI', '/Talk-AI/2026-12-16/', './Talk-AI/2026-12-16', 'Projekte/Talk-AI/2026', 'Talk-AI-alt/2026', 'System/Talk-AI/2026-12-16', ''] as $folder) {
 			($create['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $folder]);
 		}
-		$this->assertSame(['System/Talk-AI/2026-12-16', 'System/Talk-AI', 'System/Talk-AI/2026-12-16', 'Projekte/Talk-AI/2026', 'Talk-AI-alt/2026',
-			'System/Talk-AI/2026-12-16', ''], $folders);
+		$this->assertSame(['System/Talk-AI/2026-12-16', 'System/Talk-AI', 'System/Talk-AI/2026-12-16', 'System/Talk-AI/2026-12-16', 'Projekte/Talk-AI/2026',
+			'Talk-AI-alt/2026', 'System/Talk-AI/2026-12-16', ''], $folders->getArrayCopy());
 
 		$default = $this->createStub(\OCP\IAppConfig::class);
 		$default->method('getValueString')->willReturnCallback(fn ($app, $key, $default = '') => $default);
 		$this->assertSame('A folder in the person\'s files (default Talk-AI/<date>)', $this->tools([], $default)['create_document']['input']['properties']['target_folder']['description']);
+	}
+
+	/** A folder chosen inside "Talk-AI" gets its name once, however often the folder is passed on (create, then "again"). */
+	public function testAFolderInsideTalkAiIsNotRepeated(): void {
+		foreach (['Talk-AI/Dokumente/2026-12-16' => 'Talk-AI/Dokumente/2026-12-16', 'Talk-AI/2026-12-16' => 'Talk-AI/Dokumente/2026-12-16'] as $given => $expected) {
+			// After the first delivery "Talk-AI" exists, as the configured folder's parent: no reason to keep a folder there.
+			[$tools, $folders] = $this->folderTools('Talk-AI/Dokumente', ['Talk-AI', 'Talk-AI/Dokumente', 'Talk-AI/2026-12-16']);
+			($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $given]);
+			($tools['redo_document']['run'])('ewa', ['changes' => 'shorter']);
+			($tools['redo_document']['run'])('ewa', ['changes' => 'shorter still']);
+			$this->assertSame([$expected, $expected, $expected], $folders->getArrayCopy(), $given);
+		}
+		[$tools, $folders] = $this->folderTools('System/Talk-AI');
+		($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => 'Talk-AI/2026-12-16']);
+		($tools['redo_document']['run'])('ewa', ['changes' => 'shorter']);
+		$this->assertSame(['System/Talk-AI/2026-12-16', 'System/Talk-AI/2026-12-16'], $folders->getArrayCopy());
+	}
+
+	/**
+	 * A folder in "Talk-AI" the person already has (Talk-AI/Archiv) is theirs and used as asked,
+	 * a new folder in it too; a stray top-level "Talk-AI" and the bot's dated folders in it (what
+	 * the bug left) move, existing or not.
+	 */
+	public function testThePersonsOwnFolderInTalkAiIsHonoured(): void {
+		[$tools, $folders] = $this->folderTools('System/Talk-AI', ['Talk-AI', 'Talk-AI/Archiv', 'Talk-AI/2026-12-16']);
+		foreach (['Talk-AI/Archiv', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'Talk-AI/2026-12-16', 'Talk-AI/2026-12-17', 'Talk-AI/Neu', 'Talk-AI'] as $folder) {
+			($tools['create_document']['run'])('ewa', ['task' => 'x', 'format' => 'docx', 'name' => 'x', 'target_folder' => $folder]);
+		}
+		$this->assertSame(['Talk-AI/Archiv', 'Talk-AI/Archiv/Rechnungen', 'Talk-AI//Archiv', 'System/Talk-AI/2026-12-16', 'System/Talk-AI/2026-12-17',
+			'System/Talk-AI/Neu', 'System/Talk-AI'], $folders->getArrayCopy());
 	}
 
 	public function testAToolRuns(): void {

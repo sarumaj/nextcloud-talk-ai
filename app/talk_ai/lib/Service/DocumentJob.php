@@ -37,7 +37,7 @@ use Psr\Log\LoggerInterface;
  * person may answer with a correction (preview_wait seconds; off per conversation).
  *
  * App settings: document_max_tools (60), document_max_seconds (0: no limit; each step is watched instead),
- * document_corrections (3), document_folder ("Talk-AI"), document_cpus,
+ * document_corrections (3), document_folder (DEFAULT_FOLDER, "Talk-AI"), document_cpus,
  * document_memory_mb, document_disk_mb, preview_wait (120). Nothing of the steps is kept: no protocol,
  * no page images; the previews are removed when the job ends.
  */
@@ -637,8 +637,9 @@ class DocumentJob {
 			$name .= '.' . $extension;
 		}
 		// The job's folder too: a job queued before the folder moved may still name "Talk-AI".
-		$folder = self::legacyFolder($folder !== '' ? $folder : (string)($this->job['folder'] ?? ''), self::configuredFolder($this->appConfig))
-			?: $this->folder();
+		$userId = (string)$this->job['userId'];
+		$folder = self::legacyFolder($folder !== '' ? $folder : (string)($this->job['folder'] ?? ''), self::configuredFolder($this->appConfig),
+			fn (string $path) => $this->conversation->hasFolder($userId, $path)) ?: $this->folder();
 		$this->setStatus('📤 ' . $this->say('Delivering', $name));
 		$stored = $this->conversation->deliver($this->room, (string)$this->job['userId'], $folder, $name, $data);
 		$this->conversation->postFile($this->room, $stored, (int)$this->job['messageId']);
@@ -929,13 +930,32 @@ class DocumentJob {
 	 * A target folder the model gave, with the built-in default "Talk-AI" (or a folder in
 	 * it) moved to the configured document_folder: the model knows "Talk-AI/<date>" from
 	 * older tool descriptions and from paths in the chat, and the administrator may have
-	 * moved those folders elsewhere. Other folders stay as they are.
+	 * moved those folders elsewhere. Other folders stay as they are, and so does a folder
+	 * already in the configured one, so running it again changes nothing (create, delivery
+	 * and "again" each pass the folder through it). The target is compared without empty, "."
+	 * and ".." segments ("./Talk-AI//Archiv" is "Talk-AI/Archiv"; delivery drops them too).
+	 *
+	 * A target in a folder the person made in "Talk-AI" stays there: its first folder after
+	 * "Talk-AI/" exists ($exists, asked only when a rewrite is due), so "Talk-AI/Archiv/Rechnungen"
+	 * stays in their "Archiv" even when "Rechnungen" is new. A date-shaped first folder
+	 * (YYYY-MM-DD, the bot's own, the same rule HomeLab's move job uses) always moves, existing
+	 * or not, and so does "Talk-AI" itself (the stray folder this keeps from coming back);
+	 * nothing is kept when the configured folder is inside "Talk-AI", whose parent then exists.
+	 *
+	 * @param ?\Closure(string): bool $exists
 	 */
-	public static function legacyFolder(string $folder, string $configured): string {
+	public static function legacyFolder(string $folder, string $configured, ?\Closure $exists = null): string {
 		$configured = trim($configured, '/');
-		$bare = trim($folder, '/');
+		$bare = implode('/', array_filter(explode('/', $folder), fn (string $part) => !in_array($part, ['', '.', '..'], true)));
 		if ($configured === '' || $configured === self::DEFAULT_FOLDER
+			|| $bare === $configured || str_starts_with($bare, $configured . '/')
 			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))) {
+			return $folder;
+		}
+		// Only now is $bare "Talk-AI" or "Talk-AI/<first>/…", so its second segment is <first>.
+		$first = explode('/', $bare)[1] ?? '';
+		if ($exists !== null && $first !== '' && preg_match('/^\d{4}-\d\d-\d\d$/', $first) !== 1
+			&& !str_starts_with($configured, self::DEFAULT_FOLDER . '/') && $exists(self::DEFAULT_FOLDER . '/' . $first)) {
 			return $folder;
 		}
 		return $configured . substr($bare, strlen(self::DEFAULT_FOLDER));

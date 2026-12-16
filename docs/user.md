@@ -20,7 +20,8 @@ lists what it can do here.
   monthly sums as formulas and a chart from this CSV", "add a chapter on costs to this
   report". It takes a few minutes; a status message shows the progress, a preview comes
   before delivery (answer "ok" or with a correction), "stop" cancels. The file appears
-  in the chat and in your folder **Talk-AI**; "again, but shorter" repeats it with changes.
+  in the chat and in your document folder (**Talk-AI** unless the administrator chose a
+  different one); "again, but shorter" repeats it with changes.
 - **Images**: "a flowchart of how we order supplies", "an invitation to the summer party,
   A5", "label the parts on this photo". Drawn with code, the same way as bigger documents;
   PNG by default, SVG to edit or scale. It does not make photos or pictures of real people.
@@ -89,8 +90,9 @@ ihm antwortest. `@Claude hilfe` zeigt, was er hier kann.
   eine Excel-Datei mit Monatssummen als Formeln und Diagramm“, „ergänze im Bericht ein
   Kapitel zu den Kosten“. Das dauert ein paar Minuten; eine Statusnachricht zeigt den
   Fortschritt, vor der Auslieferung kommt eine Vorschau (antworte „passt“ oder mit einer
-  Korrektur), „stop“ bricht ab. Die Datei erscheint im Chat und im Ordner **Talk-AI**;
-  „nochmal, aber kürzer“ wiederholt den Auftrag mit Änderungen.
+  Korrektur), „stop“ bricht ab. Die Datei erscheint im Chat und in deinem Ordner für
+  Dokumente (**Talk-AI**, sofern die Administration keinen anderen gewählt hat); „nochmal,
+  aber kürzer“ wiederholt den Auftrag mit Änderungen.
 - **Mathe und Naturwissenschaften**: Schritt für Schritt, exakt gerechnet; Graphen.
 - **Prüfungen**: teile den amtlichen Lehrplan oder nenne den Link, dann „eine Übungsklausur
   für Mathe“, „57 von 80 BE: wie viele Punkte?“, „meine Punkte bisher: was brauche ich für
@@ -139,7 +141,8 @@ co tu potrafi.
   sumami miesięcznymi jako formuły i wykresem”, „dodaj do raportu rozdział o kosztach”.
   Trwa to kilka minut; wiadomość statusu pokazuje postęp, przed dostarczeniem przychodzi
   podgląd (odpowiedz „ok” lub z poprawką), „stop” przerywa. Plik pojawia się na czacie i
-  w folderze **Talk-AI**; „jeszcze raz, ale krócej” powtarza zlecenie ze zmianami.
+  w twoim folderze na dokumenty (**Talk-AI**, chyba że administrator wybrał inny); „jeszcze
+  raz, ale krócej” powtarza zlecenie ze zmianami.
 - **Matematyka i nauki ścisłe**: krok po kroku, dokładnie; wykresy.
 - **Egzaminy**: udostępnij urzędowy program albo podaj link, potem „próbny egzamin z
   matematyki”, „57 z 80 punktów: ile to w skali?”, „moje punkty dotąd: czego potrzebuję na

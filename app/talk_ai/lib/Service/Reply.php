@@ -1206,7 +1206,7 @@ class Reply {
 		}
 		$name = preg_replace('/\.(docx|odt|xlsx|ods|pptx|odp|pdf|png|svg|webp|jpe?g)$/i', '', self::fileName((string)($args['name'] ?? 'Document'))) ?: 'Document';
 		$folder = DocumentJob::legacyFolder(trim(str_replace('..', '', (string)($args['target_folder'] ?? '')), '/'),
-			DocumentJob::configuredFolder($this->appConfig));
+			DocumentJob::configuredFolder($this->appConfig), fn (string $path) => $this->conversation->hasFolder($uid, $path));
 		$id = $this->jobs->add($uid, $this->room->getToken(), $this->messageId, $format, $name, mb_substr($task, 0, 20000), [
 			'inputs' => array_slice($ids, 0, 10), 'folder' => $folder, 'style' => $style] + $previous);
 		$ahead = count($this->jobs->queued(50)) - 1;
