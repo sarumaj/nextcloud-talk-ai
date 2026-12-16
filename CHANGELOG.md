@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.4 - 2026-12-16
+
 ### Fixed
 
 - **documents:** with the folder for documents moved (as `System/Talk-AI`), `create_document`
