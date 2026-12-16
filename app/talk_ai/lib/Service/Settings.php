@@ -38,7 +38,7 @@ class Settings {
 		'document_cpus' => ['documents', 'int', '2', 1, 16, 'CPUs per sandbox container', 'Capped by the runner (RUNNER_CPUS).'],
 		'document_memory_mb' => ['documents', 'int', '2048', 256, 16384, 'Memory per sandbox container (MB)', 'Capped by the runner (RUNNER_MEMORY_MB).'],
 		'document_disk_mb' => ['documents', 'int', '1024', 64, 8192, 'Working space per container (MB)', '/work, in memory; capped by the runner.'],
-		'document_folder' => ['documents', 'string', 'Talk-AI', null, null, 'Folder for documents', 'In the person\'s files, with a folder per day.'],
+		'document_folder' => ['documents', 'string', DocumentJob::DEFAULT_FOLDER, null, null, 'Folder for documents', 'In the person\'s files, with a folder per day.'],
 		'preview_wait' => ['documents', 'int', '120', 0, 600, 'Seconds to wait for an answer to a preview', '0: no preview before delivering. People can switch previews off per conversation.'],
 		'retention_days' => ['retention', 'int', '90', 7, 3650, 'Days to keep job and answer records, use and conversation memories', 'Then they are deleted.'],
 		'retention_files_days' => ['retention', 'int', '0', 0, 3650, 'Days to keep delivered documents', '0: never deleted (they are the people\'s files).'],

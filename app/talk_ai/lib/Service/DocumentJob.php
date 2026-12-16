@@ -37,7 +37,7 @@ use Psr\Log\LoggerInterface;
  * person may answer with a correction (preview_wait seconds; off per conversation).
  *
  * App settings: document_max_tools (60), document_max_seconds (0: no limit; each step is watched instead),
- * document_corrections (3), document_folder ("Talk-AI"), document_cpus,
+ * document_corrections (3), document_folder (DEFAULT_FOLDER, "Talk-AI"), document_cpus,
  * document_memory_mb, document_disk_mb, preview_wait (120). Nothing of the steps is kept: no protocol,
  * no page images; the previews are removed when the job ends.
  */
@@ -637,8 +637,9 @@ class DocumentJob {
 			$name .= '.' . $extension;
 		}
 		// The job's folder too: a job queued before the folder moved may still name "Talk-AI".
-		$folder = self::legacyFolder($folder !== '' ? $folder : (string)($this->job['folder'] ?? ''), self::configuredFolder($this->appConfig))
-			?: $this->folder();
+		$userId = (string)$this->job['userId'];
+		$folder = self::legacyFolder($folder !== '' ? $folder : (string)($this->job['folder'] ?? ''), self::configuredFolder($this->appConfig),
+			fn () => $this->conversation->hasFolder($userId, self::DEFAULT_FOLDER)) ?: $this->folder();
 		$this->setStatus('📤 ' . $this->say('Delivering', $name));
 		$stored = $this->conversation->deliver($this->room, (string)$this->job['userId'], $folder, $name, $data);
 		$this->conversation->postFile($this->room, $stored, (int)$this->job['messageId']);
@@ -929,13 +930,21 @@ class DocumentJob {
 	 * A target folder the model gave, with the built-in default "Talk-AI" (or a folder in
 	 * it) moved to the configured document_folder: the model knows "Talk-AI/<date>" from
 	 * older tool descriptions and from paths in the chat, and the administrator may have
-	 * moved those folders elsewhere. Other folders stay as they are.
+	 * moved those folders elsewhere. Other folders stay as they are, and so does a folder
+	 * already in the configured one, so running it again changes nothing (create, delivery
+	 * and "again" each pass the folder through it). $hasOwn tells whether the person has a
+	 * top-level "Talk-AI" folder of their own; asked only when a rewrite is due, and then
+	 * that folder is honoured.
+	 *
+	 * @param ?\Closure(): bool $hasOwn
 	 */
-	public static function legacyFolder(string $folder, string $configured): string {
+	public static function legacyFolder(string $folder, string $configured, ?\Closure $hasOwn = null): string {
 		$configured = trim($configured, '/');
-		$bare = trim($folder, '/');
+		$bare = trim((string)preg_replace('#^(?:\./)+#', '', ltrim($folder, '/')), '/');
 		if ($configured === '' || $configured === self::DEFAULT_FOLDER
-			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))) {
+			|| $bare === $configured || str_starts_with($bare, $configured . '/')
+			|| ($bare !== self::DEFAULT_FOLDER && !str_starts_with($bare, self::DEFAULT_FOLDER . '/'))
+			|| ($hasOwn !== null && $hasOwn())) {
 			return $folder;
 		}
 		return $configured . substr($bare, strlen(self::DEFAULT_FOLDER));

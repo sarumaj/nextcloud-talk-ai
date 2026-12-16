@@ -9,8 +9,12 @@
 - **documents:** with the folder for documents moved (as `System/Talk-AI`), `create_document`
   no longer tells the model `Talk-AI/<date>`, which it then named and so made `Talk-AI` again
   at the top of people's files: the tool names the configured folder, and a target folder in
-  `Talk-AI` (from paths in older chats) goes into the configured folder, in `create_document` as
-  in the sandbox's `deliver_file`.
+  `Talk-AI` (from paths in older chats, also `./Talk-AI/…`) goes into the configured folder, in
+  `create_document` as in the sandbox's `deliver_file`, for jobs queued before the move and for
+  "again" too. A folder already in the configured one keeps a single prefix (also when that
+  folder is inside `Talk-AI`), and a top-level `Talk-AI` the person still has is used as asked.
+- **docs:** the user guide names the document folder as the administrator's choice, by
+  default **Talk-AI**.
 
 ## 1.4.3 - 2026-12-15
 
