@@ -107,11 +107,21 @@ jobs:
 
       # On Renovate's branches the regenerate bot (bots/regenerate, set up in HomeLab) commits the
       # files these checks compare, from a build of its own without any token.
+      # Such a check runs in dawid/ci-actions' regenerate-wait: when it fails on Renovate's
+      # commit and the bot makes those files on that branch (.forgejo/regenerate.yml), the
+      # step passes and the commit's pending status regenerate-wait keeps Renovate from
+      # merging it until the bot's commit comes. Anywhere else it fails as the check did.
       - name: Check the coding standard
-        run: composer cs:check
+        uses: https://git.ciepiela.org/dawid/ci-actions/regenerate-wait@main
+        with:
+          run: composer cs:check
+          paths: app/talk_ai tests
 
       - name: Check the PHP with Psalm
-        run: composer psalm
+        uses: https://git.ciepiela.org/dawid/ci-actions/regenerate-wait@main
+        with:
+          run: composer psalm
+          paths: psalm-baseline.xml
 
   markdown:
     runs-on: docker
