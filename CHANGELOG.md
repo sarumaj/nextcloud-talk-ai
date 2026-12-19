@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.6 - 2026-12-19
+
 ### Fixed
 
 - **calls:** the bot is heard and hears again with Nextcloud AIO's Talk (aio-talk) of
