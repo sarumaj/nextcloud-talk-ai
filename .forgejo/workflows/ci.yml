@@ -217,13 +217,15 @@ jobs:
 
       # A whole call against Talk's high-performance backend (the aio-talk image, as Nextcloud
       # AIO runs it), without a Nextcloud: the bot greets, hears a question, answers
-      # (docs/developer.md, "Calls").
+      # (docs/developer.md, "Calls"). The image is pinned: aio-talk:latest of 2026-12-17 on
+      # answers the bot's offer with "processing_failed", so the bot never hears the question;
+      # Renovate proposes each new release here, and this job tells whether it still works.
       - name: Test a call through the high-performance backend
         run: |
           docker network create callnet
           docker run -d --name talk --hostname talk --network callnet -e NC_DOMAIN=nc.test -e TALK_HOST=talk \
             -e TURN_DOMAIN=talk -e TALK_PORT=3478 -e TURN_SECRET=turnsecret -e SIGNALING_SECRET=sigsecret \
-            -e INTERNAL_SECRET=internalsecret --user 1000 ghcr.io/nextcloud-releases/aio-talk:latest
+            -e INTERNAL_SECRET=internalsecret --user 1000 ghcr.io/nextcloud-releases/aio-talk:20261202_125732@sha256:50e83956f7a9bbd22d8c7c89c273be9438e99e088b1fc9b737f6c2b8d64b88ae
           for i in $(seq 1 60); do docker logs talk 2>&1 | grep -q "Listening on" && break; sleep 2; done
           docker run --rm --network callnet -v "$PWD/tests/voice:/tests:ro" --entrypoint python3 \
             talk-ai-voice-exapp:ci /tests/call_e2e.py
