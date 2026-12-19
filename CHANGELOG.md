@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- **calls:** the bot is heard and hears again with Nextcloud AIO's Talk (aio-talk) of
+  2026-12-17 on: its Janus (1.4.6 on) refuses an SDP with a DTLS fingerprint other than SHA-256
+  or SHA-1, which the bot's WebRTC library (aiortc) added, and the signaling server answered the
+  bot's offer with "processing_failed". The bot now sends the SHA-256 fingerprint alone.
+
 ## 1.4.5 - 2026-12-16
 
 ### Fixed

@@ -231,6 +231,11 @@ part of the answer (its own log: `said N/N parts`, no `stopped speaking`), and t
 the greeting and the answer to its last sentence (written down by Whisper; the last word only
 roughly, as Whisper misspells a rare word).
 
+Every SDP the bot (and the test's caller) sends goes through `call.for_janus()`: aiortc gives
+SHA-256, SHA-384 and SHA-512 DTLS fingerprints, and Janus refuses an SDP with any but SHA-256 or
+SHA-1 from 1.4.6 on (aio-talk of 2026-12-17 on); the signaling server then answers the offer
+with `processing_failed`.
+
 `tests/voice/language_rows.tsv` is the table of utterances that may or may not change the call's
 language (call, said, Whisper's language, the call's language after, why, review), one row each,
 from the reviews' probes; `test_the_language_rows` fails on any row whose result changes, and on

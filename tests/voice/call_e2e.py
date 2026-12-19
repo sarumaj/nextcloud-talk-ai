@@ -114,7 +114,7 @@ class Caller:
         self.pcs.append(pc)
         self.publisher = pc
         await self.send(call.to_session(self.session, {"to": self.session, "type": "offer", "sid": "c1", "roomType": "video",
-                                                       "payload": {"type": "offer", "sdp": pc.localDescription.sdp, "nick": "Anna"}}))
+                                                       "payload": {"type": "offer", "sdp": call.for_janus(pc.localDescription.sdp), "nick": "Anna"}}))
 
     async def run(self, until):
         from aiortc import RTCPeerConnection, RTCSessionDescription  # pylint: disable=import-outside-toplevel
@@ -152,7 +152,7 @@ class Caller:
                         transceiver.direction = "recvonly" if transceiver.kind == "audio" else "inactive"
                     await pc.setLocalDescription(await pc.createAnswer())
                     await self.send(call.to_session(bot, {"to": bot, "type": "answer", "sid": data.get("sid"), "roomType": "video",
-                                                          "payload": {"type": "answer", "sdp": pc.localDescription.sdp}}))
+                                                          "payload": {"type": "answer", "sdp": call.for_janus(pc.localDescription.sdp)}}))
 
     async def record(self, track):
         """What the bot says, at 16 kHz; the question asked once the greeting is over."""

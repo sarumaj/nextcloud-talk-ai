@@ -476,6 +476,17 @@ def to_session(session, data):
     return {"type": "message", "message": {"recipient": {"type": "session", "sessionid": session}, "data": data}}
 
 
+def for_janus(sdp):
+    """An SDP with only the DTLS fingerprints Janus takes: aiortc gives SHA-256, SHA-384 and
+    SHA-512, and Janus 1.4.6 on (aio-talk of 2026-12-17 on) refuses an SDP with any hash but
+    SHA-256 or SHA-1; the signaling server then answers the offer with "processing_failed"."""
+    def kept(line):
+        line = line.lower()
+        return not line.startswith("a=fingerprint:") or line.startswith(("a=fingerprint:sha-256 ", "a=fingerprint:sha-1 "))
+
+    return "".join(line for line in sdp.splitlines(keepends=True) if kept(line))
+
+
 def websocket_url(server):
     """The signaling server's WebSocket address from Talk's setting (https://host/ or wss://host/spreed)."""
     url = server.strip()
@@ -1274,7 +1285,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         self.publisher.addTransceiver(speech_track(self.speech), direction="sendonly")
         await self.publisher.setLocalDescription(await self.publisher.createOffer())
         await self.send(to_session(self.session, {"to": self.session, "type": "offer", "sid": secrets.token_hex(8), "roomType": "video",
-                                                  "payload": {"type": "offer", "sdp": self.publisher.localDescription.sdp, "nick": self.bot}}))
+                                                  "payload": {"type": "offer", "sdp": for_janus(self.publisher.localDescription.sdp), "nick": self.bot}}))
 
     async def subscribe(self, session, sdp, sid):
         """A person's stream offered by Janus: answered for audio alone; its audio heard."""
@@ -1296,7 +1307,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
             transceiver.direction = "recvonly" if transceiver.kind == "audio" else "inactive"
         await pc.setLocalDescription(await pc.createAnswer())
         await self.send(to_session(session, {"to": session, "type": "answer", "sid": sid, "roomType": "video",
-                                             "payload": {"type": "answer", "sdp": pc.localDescription.sdp}}))
+                                             "payload": {"type": "answer", "sdp": for_janus(pc.localDescription.sdp)}}))
 
     async def candidate(self, session, payload):
         from aiortc.sdp import candidate_from_sdp  # pylint: disable=import-outside-toplevel

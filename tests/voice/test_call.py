@@ -39,6 +39,12 @@ class MessagesTest(unittest.TestCase):
                             ("http://talk:8081", "ws://talk:8081/spreed")]:
             self.assertEqual(call.websocket_url(server), url)
 
+    def test_the_sdp_keeps_only_the_fingerprints_janus_takes(self):
+        sdp = ("v=0\r\na=fingerprint:sha-256 AA:BB\r\na=fingerprint:sha-384 CC:DD\r\nm=audio 9 UDP/TLS/RTP/SAVPF 96\r\n"
+               "a=fingerprint:SHA-512 EE:FF\r\na=fingerprint:sha-1 11:22\r\na=setup:actpass\r\n")
+        self.assertEqual(call.for_janus(sdp), "v=0\r\na=fingerprint:sha-256 AA:BB\r\nm=audio 9 UDP/TLS/RTP/SAVPF 96\r\n"
+                                              "a=fingerprint:sha-1 11:22\r\na=setup:actpass\r\n")
+
     def test_people_are_not_internal_nor_virtual_sessions(self):
         users = [{"sessionId": "me", "inCall": 3, "internal": True},
                  {"sessionId": "anna", "inCall": 7},
