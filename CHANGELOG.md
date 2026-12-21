@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **engines:** `vibe-cli`: Mistral with a Mistral subscription, through Mistral Vibe (`vibe`) on
+  the server, as `claude-cli` and `antigravity-cli` are for Claude and Gemini: its own home with
+  its OIDC sign-in (or `.vibe/.env`), updater and telemetry off, every built-in tool denied in a
+  temporary workspace config (`--trust`, `--approval-policy ask`, `--disabled-tools '*'`,
+  `--max-turns 1`), tools and structured answers by `TextProtocol`, token usage and cost from
+  `export.json`, and the session journal deleted after each run. `--effort` maps to `--thinking`
+  and `--max-budget-usd` to `--max-price`. It takes text alone (images and documents are named,
+  not shown).
+
 ## 1.4.6 - 2026-12-19
 
 ### Fixed
