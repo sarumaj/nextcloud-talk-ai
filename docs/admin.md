@@ -46,6 +46,7 @@ Talk (AI connection), or with `occ talk_ai:engine`:
 | `openai`          | OpenAI, OpenRouter, DeepSeek, Mistral, Groq, Ollama, vLLM, LM Studio | a base URL; a key where the server needs one                                                  |
 | `claude-cli`      | Claude with a subscription (Claude Code on the server)               | the `claude` binary, a directory with its login for the web server's user, PHP's command line |
 | `antigravity-cli` | Gemini with a subscription (Antigravity CLI on the server)           | the `agy` binary, a directory with its sign-in for the web server's user, PHP's command line  |
+| `vibe-cli`        | Mistral with a subscription (Mistral Vibe on the server)             | the `vibe` binary, a directory with its sign-in for the web server's user                     |
 | `taskprocessing`  | whatever AI Nextcloud has (another app's provider)                   | a TaskProcessing provider for chat                                                            |
 
 Keys are encrypted in the database and never shown again; the page and `--show` say only
@@ -91,6 +92,21 @@ bot that uses it.
 Gemini CLI (`gemini-cli`) is no longer an engine: Google stopped serving it to personal
 subscriptions on 2026-06-18. Gemini answers through `antigravity-cli`, or through `gemini` with
 an API key.
+
+Mistral Vibe (`vibe`) on the server, for a Mistral subscription: install it for the web server's
+user, sign in once with `HOME` set to a directory of its own
+(`sudo -u www-data HOME=/var/lib/talk-ai/vibe vibe`, completing the OAuth device sign-in it
+offers), and give that directory as `--home`. Without a desktop keyring it stores its OIDC tokens
+in `.vibe/oidc_tokens.json` there (a `.vibe/.env` with `MISTRAL_API_KEY` is accepted too). The app
+runs it headless (`--prompt-file`, `--output streaming`, `--output-dir`) with that `HOME`, its
+updater and telemetry off, every built-in tool denied in the temporary working directory's
+`.vibe/config.toml` (trusted for the run alone via `--trust`), `--approval-policy ask`,
+`--disabled-tools '*'`, and `--max-turns 1`. Because headless Vibe runs one prompt per process,
+tools and structured answers always go as text (`TextProtocol`). It takes text alone: images and
+documents are left out (the bot names them). `--effort` maps to `--thinking` and
+`--max-budget-usd` to `--max-price`; `occ talk_ai:models vibe-cli` reads Vibe's cached model
+catalogue. Each run's session journal is deleted from its home when the process ends. As with the
+other subscription CLIs, let only the subscriber ask a bot that uses it.
 
 In a sandbox around the CLI (Landlock, a container) that lets it start no other program, its
 tools cannot reach the app's MCP server (PHP): switch MCP off (`--off mcp`). Tools then go as

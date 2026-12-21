@@ -148,6 +148,14 @@ settings it reads.
   when the session ends.
 - `Engine/ClaudeSession.php`: a CLI process between turns (both CLIs): the bridge's socket and
   the calls waiting there.
+- `Engine/VibeCli.php`: Mistral Vibe (`vibe`) on the server, for a Mistral subscription: headless
+  (`--prompt-file`, `--system-prompt-file`, `--output streaming`, `--output-dir`) with `HOME` set
+  to the sign-in directory (`.vibe/oidc_tokens.json`, `.vibe/oidc_tokens.sealed.json`, or
+  `.vibe/.env`), updater and telemetry off. Every built-in tool is denied in a temporary
+  `.vibe/config.toml` trusted for the run alone (`--trust`), together with `--approval-policy ask`,
+  `--disabled-tools '*'` and `--max-turns 1`. One process per turn, so tools and structured answers
+  go by `TextProtocol`. Token usage and cost come from `export.json`, text only, and the session
+  journal under `HOME/.vibe/logs/session/` is removed once the process ends.
 - `Service/Bots.php` (outside the layer): the further bots. The current bot is set where a
   request enters (Talk's event by its address, the hand-offs and jobs by the id they carry);
   `Engines::steer()` gives the layer that bot's engine, model and fallback for the request.

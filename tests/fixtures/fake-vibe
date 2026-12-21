@@ -1,0 +1,130 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * Mistral Vibe (`vibe`) as the tests need it: `--help` and headless programmatic mode
+ * (`--prompt-file`, `--system-prompt-file`, `--output streaming`, `--output-dir`). It answers
+ * each invocation with the next entry in `$HOME/script.json`:
+ *
+ *   {"text": "…"}                       the assistant reply (also emitted as a JSONL message)
+ *   {"error": "…", "outcome": "…"}      a failed export.json (optional stderr)
+ *
+ * It logs its argv, env keys, workspace config, system prompt, and user prompt to
+ * `$HOME/log.jsonl`, and writes a dummy session directory under
+ * `$HOME/.vibe/logs/session/unified/<id>` so the test can verify cleanup.
+ */
+
+$home = (string)getenv('HOME');
+$log = fn (array $entry) => file_put_contents($home . '/log.jsonl', json_encode($entry, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+$argv = array_slice($_SERVER['argv'], 1);
+
+if (in_array('--help', $argv, true)) {
+	echo "Usage: vibe [OPTIONS]\n"
+		. "  -p, --prompt [<PROMPT>]\n"
+		. "      --prompt-file <PATH>\n"
+		. "      --system-prompt-file <PATH>\n"
+		. "      --output <OUTPUT>\n"
+		. "      --output-dir <DIR>\n"
+		. "      --disabled-tools <DISABLED_TOOLS>\n"
+		. "      --approval-policy <NAME>\n"
+		. "      --max-turns <MAX_TURNS>\n"
+		. "      --trust\n"
+		. "      --workdir <CWD>\n"
+		. "      --model <ALIAS>\n"
+		. "      --thinking <LEVEL>\n"
+		. "      --max-price <MAX_PRICE>\n"
+		. "      --time-limit <SECONDS>\n";
+	exit(0);
+}
+
+$opt = function (string $flag) use ($argv): string {
+	$i = array_search($flag, $argv, true);
+	return is_int($i) && isset($argv[$i + 1]) ? (string)$argv[$i + 1] : '';
+};
+
+$workDir = $opt('--workdir');
+if ($workDir !== '' && is_dir($workDir)) {
+	chdir($workDir);
+}
+$promptFile = $opt('--prompt-file');
+$systemFile = $opt('--system-prompt-file');
+$outDir = $opt('--output-dir');
+$prompt = $promptFile !== '' ? (string)@file_get_contents($promptFile) : '';
+$system = $systemFile !== '' ? (string)@file_get_contents($systemFile) : '';
+$workspaceConfig = is_file('.vibe/config.toml') ? (string)file_get_contents('.vibe/config.toml') : '';
+
+$log([
+	'argv' => $argv,
+	'env' => array_keys(getenv()),
+	'system' => $system,
+	'prompt' => $prompt,
+	'config' => $workspaceConfig,
+]);
+
+$n = (int)@file_get_contents($home . '/turns');
+file_put_contents($home . '/turns', (string)($n + 1));
+$script = json_decode((string)@file_get_contents($home . '/script.json'), true) ?: [];
+$step = $script[$n] ?? ['text' => 'nothing scripted'];
+
+$sessionId = 'babe0000-0000-4000-8000-' . substr(sha1((string)getmypid() . '-' . $n), 0, 12);
+$sessionDir = $home . '/.vibe/logs/session/unified/' . $sessionId;
+@mkdir($sessionDir, 0700, true);
+file_put_contents($sessionDir . '/meta.json', '{}');
+
+$out = function (array $event): void {
+	fwrite(STDOUT, json_encode($event, JSON_UNESCAPED_SLASHES) . "\n");
+	fflush(STDOUT);
+};
+
+$out([
+	'id' => 'message-u-' . $n,
+	'sessionId' => $sessionId,
+	'type' => 'message',
+	'role' => 'user',
+	'content' => [['type' => 'text', 'text' => $prompt]],
+]);
+
+if (isset($step['error'])) {
+	$outcome = (string)($step['outcome'] ?? 'infrastructure_failure');
+	$export = [
+		'outcome' => $outcome,
+		'stop_reason' => null,
+		'error' => ['message' => (string)$step['error'], 'code' => $step['code'] ?? null],
+		'session_id' => $sessionId,
+		'usage' => ['input_tokens' => 50, 'output_tokens' => 0, 'cached_input_tokens' => 0, 'total_tokens' => 50],
+		'cost_usd' => 0.0,
+		'exit_code' => 1,
+	];
+	if ($outDir !== '') {
+		file_put_contents($outDir . '/export.json', json_encode($export));
+	}
+	fwrite(STDERR, 'Error: ' . (string)$step['error'] . "\n");
+	exit(1);
+}
+
+$text = (string)($step['text'] ?? '');
+$out([
+	'id' => 'assistant-' . $n,
+	'sessionId' => $sessionId,
+	'type' => 'message',
+	'role' => 'assistant',
+	'content' => [['type' => 'text', 'text' => $text]],
+]);
+
+if ($outDir !== '') {
+	$export = [
+		'outcome' => 'finished',
+		'stop_reason' => null,
+		'error' => null,
+		'session_id' => $sessionId,
+		'usage' => ['input_tokens' => 120, 'output_tokens' => 14, 'cached_input_tokens' => 40, 'total_tokens' => 134],
+		'cost_usd' => 0.0012,
+		'exit_code' => 0,
+	];
+	file_put_contents($outDir . '/export.json', json_encode($export));
+}
+exit(0);
