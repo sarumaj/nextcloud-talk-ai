@@ -24,6 +24,7 @@ class Admin {
 		'claude-cli' => ['Claude Code on the server (subscription)', 'cli', ['binary', 'home', 'model', 'timeout', 'php', 'path', 'maxBudgetUsd', 'expires'], ['mcp', 'search', 'streaming']],
 		'antigravity-cli' => ['Antigravity CLI on the server (Gemini, subscription)', 'cli', ['binary', 'home', 'model', 'effort', 'timeout', 'php', 'path', 'expires'], ['mcp', 'streaming']],
 		'vibe-cli' => ['Mistral Vibe on the server (subscription)', 'cli', ['binary', 'home', 'model', 'effort', 'timeout', 'path', 'maxBudgetUsd', 'expires'], ['streaming']],
+		'codex-cli' => ['OpenAI Codex on the server (ChatGPT subscription)', 'cli', ['binary', 'home', 'model', 'effort', 'timeout', 'path', 'expires'], ['search', 'streaming']],
 		'taskprocessing' => ['Nextcloud\'s AI (TaskProcessing providers)', 'nextcloud', ['taskType', 'timeout'], []],
 	];
 	/** The scenarios the app registers, for their overrides: name => label. */

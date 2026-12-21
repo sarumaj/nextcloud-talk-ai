@@ -94,11 +94,11 @@ documents, slides, spreadsheets and flash cards, does maths and cites sources.
   are saved in their folder for the conversation.
 
 It connects to the AI itself: Claude or Gemini by API key, any OpenAI-compatible server (OpenAI,
-OpenRouter, Mistral, Ollama, vLLM, …), Claude Code, Antigravity CLI (Gemini) or Mistral Vibe on
-the server for a subscription, or whatever AI Nextcloud already has; with a fallback chain, limits
-and the use per day. It is named after the AI that answers: *Claude*, *Gemini*, *Mistral*,
-*ChatGPT*, …; further bots with an engine of their own can answer beside it (*Claude*, *Gemini*
-and *Mistral* in one Talk).
+OpenRouter, Mistral, Ollama, vLLM, …), Claude Code, Antigravity CLI (Gemini), Mistral Vibe or
+OpenAI Codex on the server for a subscription, or whatever AI Nextcloud already has; with a
+fallback chain, limits and the use per day. It is named after the AI that answers: *Claude*,
+*Gemini*, *Mistral*, *ChatGPT*, …; further bots with an engine of their own can answer beside it
+(*Claude*, *Gemini*, *Mistral* and *ChatGPT* in one Talk).
 
 ## Screenshots
 
@@ -110,9 +110,9 @@ and *Mistral* in one Talk).
 ## Requirements
 
 - Nextcloud 32 to 36, with Talk 25 or later.
-- An AI: an API key (Anthropic, Google, an OpenAI-compatible server), Claude Code, Antigravity CLI
-  or Mistral Vibe on the server, or a TaskProcessing provider in Nextcloud. A model that calls
-  tools for everything beyond chat.
+- An AI: an API key (Anthropic, Google, an OpenAI-compatible server), Claude Code, Antigravity CLI,
+  Mistral Vibe or OpenAI Codex on the server, or a TaskProcessing provider in Nextcloud. A model
+  that calls tools for everything beyond chat.
 - For Word, Excel, PowerPoint and PDF files it writes, for charts, and to read old Office files:
   Nextcloud Office (Collabora). Without it, it sends OpenDocument files and SVG charts.
 - To read PDFs, `pdftotext`; for scanned PDFs also `pdftoppm` (Poppler,

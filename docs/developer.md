@@ -156,6 +156,12 @@ settings it reads.
   `--disabled-tools '*'` and `--max-turns 1`. One process per turn, so tools and structured answers
   go by `TextProtocol`. Token usage and cost come from `export.json`, text only, and the session
   journal under `HOME/.vibe/logs/session/` is removed once the process ends.
+- `Engine/CodexCli.php`: OpenAI Codex (`codex`) on the server, for a ChatGPT subscription:
+  headless `codex exec --json --ephemeral --skip-git-repo-check --sandbox read-only -` with `HOME`
+  set to the sign-in directory (`.codex/auth.json`), updates and analytics off, and `shell_tool`,
+  `multi_agent`, `plugins` and `apps` disabled (`--disable`). One process per turn (prompt on
+  stdin), so tools and structured answers go by `TextProtocol`. Token usage comes from
+  `turn.completed` (including reasoning tokens); `--ephemeral` persists no session files.
 - `Service/Bots.php` (outside the layer): the further bots. The current bot is set where a
   request enters (Talk's event by its address, the hand-offs and jobs by the id they carry);
   `Engines::steer()` gives the layer that bot's engine, model and fallback for the request.

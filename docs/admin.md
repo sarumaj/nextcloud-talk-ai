@@ -47,6 +47,7 @@ Talk (AI connection), or with `occ talk_ai:engine`:
 | `claude-cli`      | Claude with a subscription (Claude Code on the server)               | the `claude` binary, a directory with its login for the web server's user, PHP's command line |
 | `antigravity-cli` | Gemini with a subscription (Antigravity CLI on the server)           | the `agy` binary, a directory with its sign-in for the web server's user, PHP's command line  |
 | `vibe-cli`        | Mistral with a subscription (Mistral Vibe on the server)             | the `vibe` binary, a directory with its sign-in for the web server's user                     |
+| `codex-cli`       | ChatGPT / OpenAI with a subscription (OpenAI Codex on the server)    | the `codex` binary, a directory with its sign-in for the web server's user                    |
 | `taskprocessing`  | whatever AI Nextcloud has (another app's provider)                   | a TaskProcessing provider for chat                                                            |
 
 Keys are encrypted in the database and never shown again; the page and `--show` say only
@@ -107,6 +108,19 @@ documents are left out (the bot names them). `--effort` maps to `--thinking` and
 `--max-budget-usd` to `--max-price`; `occ talk_ai:models vibe-cli` reads Vibe's cached model
 catalogue. Each run's session journal is deleted from its home when the process ends. As with the
 other subscription CLIs, let only the subscriber ask a bot that uses it.
+
+OpenAI Codex (`codex`) on the server, for a ChatGPT subscription: install `@openai/codex` for the
+web server's user, sign in once with `HOME` set to a directory of its own
+(`sudo -u www-data HOME=/var/lib/talk-ai/codex codex login --device-auth`, completing the OAuth
+device flow it prints), and give that directory as `--home`. Without a desktop keyring it stores
+its credentials in `.codex/auth.json` there. The app runs it headless (`codex exec --json
+--ephemeral --skip-git-repo-check --sandbox read-only -`) with that `HOME`, updates and analytics
+off, shell, multi-agent, plugins and apps disabled (`--disable`), and `approval_policy="never"`.
+Because headless `codex exec` runs one prompt per process (fed on stdin, leaving no temporary
+files outside a Landlock sandbox), tools and structured answers go as text (`TextProtocol`).
+`--effort` maps to `-c model_reasoning_effort=…`, and `search` toggles Codex's web search
+(`live` or `disabled`). It takes text alone (images and documents are named, not shown). As with
+the other subscription CLIs, let only the subscriber ask a bot that uses it.
 
 In a sandbox around the CLI (Landlock, a container) that lets it start no other program, its
 tools cannot reach the app's MCP server (PHP): switch MCP off (`--off mcp`). Tools then go as

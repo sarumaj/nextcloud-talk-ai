@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- **engines:** `codex-cli`: OpenAI / ChatGPT with a ChatGPT subscription, through OpenAI Codex CLI
+  (`codex`) on the server, as `claude-cli`, `antigravity-cli` and `vibe-cli` are for Claude,
+  Gemini and Mistral: its own home with `.codex/auth.json` (`codex login --device-auth`), updates
+  and analytics off, `codex exec --json --ephemeral --skip-git-repo-check --sandbox read-only -`
+  with shell, multi-agent, plugins and apps disabled, tools and structured answers by
+  `TextProtocol`, `--effort` mapped to `model_reasoning_effort`, and optional web search. It takes
+  text alone (images and documents are named, not shown).
+
 ## 1.5.0 - 2026-12-21
 
 ### Added
