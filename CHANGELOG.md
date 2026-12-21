@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-21
+
 ### Added
 
 - **engines:** `codex-cli`: OpenAI / ChatGPT with a ChatGPT subscription, through OpenAI Codex CLI
