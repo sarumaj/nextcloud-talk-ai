@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-21
+
 ### Added
 
 - **engines:** `vibe-cli`: Mistral with a Mistral subscription, through Mistral Vibe (`vibe`) on
