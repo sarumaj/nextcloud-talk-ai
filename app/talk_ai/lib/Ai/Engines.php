@@ -47,7 +47,7 @@ class Engines {
 	}
 
 	/** Every engine there is, in the order the settings page lists them. */
-	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'antigravity-cli', 'vibe-cli', 'taskprocessing'];
+	public const NAMES = ['anthropic', 'gemini', 'openai', 'claude-cli', 'antigravity-cli', 'vibe-cli', 'codex-cli', 'taskprocessing'];
 
 	/** @param array{engine: string, model: string, fallback: list<string>}|null $choice null: the administrator's choice again */
 	public static function steer(?array $choice): void {
@@ -152,6 +152,7 @@ class Engines {
 			'claude-cli' => new Engine\ClaudeCli($settings),
 			'antigravity-cli' => new Engine\AntigravityCli($settings),
 			'vibe-cli' => new Engine\VibeCli($settings),
+			'codex-cli' => new Engine\CodexCli($settings),
 			'taskprocessing' => new Engine\TaskProcessing($this->taskProcessing ??= Server::get(\OCP\TaskProcessing\IManager::class), $settings),
 			default => new Missing(Errors::NOT_READY, $name),
 		};

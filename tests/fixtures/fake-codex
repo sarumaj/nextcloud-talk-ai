@@ -1,0 +1,65 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * OpenAI Codex CLI (`codex`) as the tests need it: `exec --help` and headless `exec --json ... -`.
+ * Reads the prompt from stdin and answers each invocation with the next entry in
+ * `$HOME/script.json`:
+ *
+ *   {"text": "…"}       the assistant reply (emitted as `item.completed` + `turn.completed`)
+ *   {"error": "…"}      a failed turn (`error` + `turn.failed`)
+ *
+ * Logs its argv, env keys, and stdin prompt to `$HOME/log.jsonl`.
+ */
+
+$home = (string)getenv('HOME');
+$log = fn (array $entry) => file_put_contents($home . '/log.jsonl', json_encode($entry, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+$argv = array_slice($_SERVER['argv'], 1);
+
+if (in_array('--help', $argv, true)) {
+	echo "Usage: codex exec [OPTIONS] [PROMPT]\n"
+		. "      --json\n"
+		. "      --ephemeral\n"
+		. "      --skip-git-repo-check\n"
+		. "  -s, --sandbox <SANDBOX_MODE>\n"
+		. "      --disable <FEATURE>\n"
+		. "  -c, --config <key=value>\n"
+		. "      --color <COLOR>\n"
+		. "  -m, --model <MODEL>\n";
+	exit(0);
+}
+
+$prompt = (string)stream_get_contents(STDIN);
+$log(['argv' => $argv, 'env' => array_keys(getenv()), 'prompt' => $prompt]);
+
+$n = (int)@file_get_contents($home . '/turns');
+file_put_contents($home . '/turns', (string)($n + 1));
+$script = json_decode((string)@file_get_contents($home . '/script.json'), true) ?: [];
+$step = $script[$n] ?? ['text' => 'nothing scripted'];
+
+$out = function (array $event): void {
+	fwrite(STDOUT, json_encode($event, JSON_UNESCAPED_SLASHES) . "\n");
+	fflush(STDOUT);
+};
+
+$out(['type' => 'thread.started', 'thread_id' => '01a298df-2125-7f40-b25e-fdf61f36373b']);
+$out(['type' => 'turn.started']);
+
+if (isset($step['error'])) {
+	$out(['type' => 'error', 'message' => (string)$step['error']]);
+	$out(['type' => 'turn.failed', 'error' => ['message' => (string)$step['error']]]);
+	exit(1);
+}
+
+$out(['type' => 'item.completed', 'item' => ['id' => 'item_' . $n, 'type' => 'agent_message', 'text' => (string)($step['text'] ?? '')]]);
+$out(['type' => 'turn.completed', 'usage' => [
+	'input_tokens' => 110,
+	'cached_input_tokens' => 30,
+	'output_tokens' => 12,
+	'reasoning_output_tokens' => 5,
+]]);
+exit(0);
