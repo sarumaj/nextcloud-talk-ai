@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="7.36.0@8988542c167193efdf0ddfa86e0a4db249907c52">
+<files psalm-version="7.44.0@810b702c46c6ea83f85d37235b687ac99ddddbec">
   <file src="app/talk_ai/lib/Ai/Admin.php">
     <InvalidOperand>
       <code><![CDATA[(microtime(true) - $started) * 1000]]></code>
@@ -64,10 +64,6 @@
     </RedundantFunctionCall>
   </file>
   <file src="app/talk_ai/lib/Ai/Engine/OpenAiCompatible.php">
-    <InvalidOperand>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i + 1]]></code>
-    </InvalidOperand>
     <RedundantFunctionCall>
       <code><![CDATA[array_values]]></code>
     </RedundantFunctionCall>
@@ -75,11 +71,6 @@
   <file src="app/talk_ai/lib/Ai/Engine/TaskProcessing.php">
     <InvalidOperand>
       <code><![CDATA[microtime(true) + max(1, (int)($this->settings['timeout'] ?? 600))]]></code>
-    </InvalidOperand>
-  </file>
-  <file src="app/talk_ai/lib/Ai/Engine/TaskProcessingFormat.php">
-    <InvalidOperand>
-      <code><![CDATA[$i]]></code>
     </InvalidOperand>
   </file>
   <file src="app/talk_ai/lib/Ai/Http.php">
@@ -235,11 +226,6 @@
     <InvalidReturnType>
       <code><![CDATA[list<array{expression: string, result?: string, fraction?: string, error?: string}>]]></code>
     </InvalidReturnType>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$name === 'var']]></code>
-      <code><![CDATA[$name === 'var']]></code>
-      <code><![CDATA['stdev_sample']]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="app/talk_ai/lib/Document/Chart.php">
     <InvalidOperand>
@@ -264,15 +250,8 @@
       <code><![CDATA[$cy + $radius * sin($angle)]]></code>
       <code><![CDATA[$cy + ($by - $cy) * 0.15]]></code>
       <code><![CDATA[$cy + 165 * sin($angle)]]></code>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i]]></code>
       <code><![CDATA[$i * $step]]></code>
       <code><![CDATA[$i * $step]]></code>
-      <code><![CDATA[$k]]></code>
       <code><![CDATA[$k / (count($children) - 1) - 0.5]]></code>
       <code><![CDATA[$l + $slot * $i]]></code>
       <code><![CDATA[$l + $slot * ($i + 0.5)]]></code>
@@ -282,8 +261,6 @@
       <code><![CDATA[$max + $pad]]></code>
       <code><![CDATA[$min - $pad]]></code>
       <code><![CDATA[$min - $pad]]></code>
-      <code><![CDATA[$n]]></code>
-      <code><![CDATA[$n]]></code>
       <code><![CDATA[$p[$i] / 2]]></code>
       <code><![CDATA[$p[$i] / 2]]></code>
       <code><![CDATA[$py($c) + 5]]></code>
@@ -306,6 +283,7 @@
       <code><![CDATA[$sweep / 2]]></code>
       <code><![CDATA[$tMax - $tMin]]></code>
       <code><![CDATA[$t[$i] * 2]]></code>
+      <code><![CDATA[$width * $n]]></code>
       <code><![CDATA[$width - 2]]></code>
       <code><![CDATA[$width / 2]]></code>
       <code><![CDATA[$width / 2]]></code>
@@ -321,8 +299,6 @@
       <code><![CDATA[$xMax + 1]]></code>
       <code><![CDATA[$xMin - 1]]></code>
       <code><![CDATA[$y + 5]]></code>
-      <code><![CDATA[$y - 14]]></code>
-      <code><![CDATA[$y - 14]]></code>
       <code><![CDATA[$yMax + 1]]></code>
       <code><![CDATA[$yMin - 1]]></code>
       <code><![CDATA[($bx + $x) / 2]]></code>
@@ -340,19 +316,17 @@
       <code><![CDATA[(float)$m[3] + ((int)$m[2] - 1) / 12]]></code>
       <code><![CDATA[-M_PI / 2]]></code>
       <code><![CDATA[-M_PI / 2]]></code>
-      <code><![CDATA[-M_PI / 2 + 2 * M_PI * $i / $n]]></code>
       <code><![CDATA[10 * ceil(max(max($t), max($p) / 2) / 10)]]></code>
       <code><![CDATA[10 * floor(min($t) / 10)]]></code>
-      <code><![CDATA[150 + $i * 34]]></code>
       <code><![CDATA[165 * sin($angle)]]></code>
       <code><![CDATA[2 * M_PI]]></code>
       <code><![CDATA[2 * M_PI]]></code>
-      <code><![CDATA[2 * M_PI * $i / $n]]></code>
+      <code><![CDATA[2 * M_PI * $i]]></code>
       <code><![CDATA[24 + 9.5 * mb_strlen(mb_strimwidth($label, 0, 22, '…'))]]></code>
       <code><![CDATA[250 * cos($angle)]]></code>
       <code><![CDATA[9.5 * mb_strlen(mb_strimwidth($label, 0, 22, '…'))]]></code>
-      <code><![CDATA[abs($v) / $total * 100]]></code>
-      <code><![CDATA[abs($v) / $total * 2]]></code>
+      <code><![CDATA[abs($v) / $total]]></code>
+      <code><![CDATA[abs($v) / $total]]></code>
       <code><![CDATA[abs($x) < 1e-12 ? 1.5 : 1]]></code>
       <code><![CDATA[abs($y) < 1e-12 ? 1.5 : 1]]></code>
       <code><![CDATA[array_sum($t) / 12]]></code>
@@ -595,7 +569,6 @@
       <code><![CDATA[$dot($n, $pp) - self::float($o['d'])]]></code>
       <code><![CDATA[$s * $d]]></code>
       <code><![CDATA[($c - $dot($n, $p)) / $nd]]></code>
-      <code><![CDATA[(int)($m[1] . ($m[2] === '' ? '0' : $m[2])) * $d]]></code>
       <code><![CDATA[abs($dot($d1, $d2)) / ($norm($d1) * $norm($d2))]]></code>
       <code><![CDATA[abs($dot($n1, $n2)) / ($norm($n1) * $norm($n2))]]></code>
       <code><![CDATA[abs($dot($w, $n)) / $norm($n)]]></code>
@@ -635,13 +608,9 @@
       <code><![CDATA[$h / 2]]></code>
       <code><![CDATA[$h / 2]]></code>
       <code><![CDATA[$h / 6]]></code>
-      <code><![CDATA[$i]]></code>
-      <code><![CDATA[$i]]></code>
       <code><![CDATA[$i * $h]]></code>
       <code><![CDATA[$i * $h]]></code>
       <code><![CDATA[$i * $hf]]></code>
-      <code><![CDATA[$i + 1]]></code>
-      <code><![CDATA[$i + 1]]></code>
       <code><![CDATA[$simp * $h / 3]]></code>
       <code><![CDATA[$x]]></code>
       <code><![CDATA[($a + $b) / 2]]></code>
@@ -741,7 +710,6 @@
     </NoValue>
     <TypeDoesNotContainType>
       <code><![CDATA[$current['agenda']]]></code>
-      <code><![CDATA[$current['agenda']]]></code>
       <code><![CDATA[$current['body'] !== []]]></code>
       <code><![CDATA[$current['notes'] !== []]]></code>
       <code><![CDATA[$current['pictures'] !== []]]></code>
@@ -766,7 +734,6 @@
   </file>
   <file src="app/talk_ai/lib/Document/OdtWriter.php">
     <InvalidOperand>
-      <code><![CDATA[$r]]></code>
       <code><![CDATA[$size]]></code>
       <code><![CDATA[self::$width]]></code>
       <code><![CDATA[self::$width - 1]]></code>
@@ -829,6 +796,7 @@
       <code><![CDATA[$a + 2 * $m]]></code>
       <code><![CDATA[$a + 2 * $m]]></code>
       <code><![CDATA[$a + 2 * $m]]></code>
+      <code><![CDATA[$a - $b]]></code>
       <code><![CDATA[$alpha]]></code>
       <code><![CDATA[$alpha]]></code>
       <code><![CDATA[$alpha]]></code>
@@ -839,10 +807,12 @@
       <code><![CDATA[$alpha]]></code>
       <code><![CDATA[$alpha]]></code>
       <code><![CDATA[$alpha / 2]]></code>
+      <code><![CDATA[$b * $mx]]></code>
       <code><![CDATA[$b += 2]]></code>
       <code><![CDATA[$b - $m]]></code>
       <code><![CDATA[$between += count($g) * ($m - $grand) ** 2]]></code>
       <code><![CDATA[$between / $df1]]></code>
+      <code><![CDATA[$chi / ($total * (min(count($rows), count($rows[0])) - 1))]]></code>
       <code><![CDATA[$chi / 2]]></code>
       <code><![CDATA[$chi / 2]]></code>
       <code><![CDATA[$d * $c - 1]]></code>
@@ -851,18 +821,22 @@
       <code><![CDATA[$df / 2]]></code>
       <code><![CDATA[$df1 / 2]]></code>
       <code><![CDATA[$df2 / 2]]></code>
+      <code><![CDATA[$h += array_sum(array_slice($ranks, $at, count($g))) ** 2 / count($g)]]></code>
       <code><![CDATA[$h / 2]]></code>
       <code><![CDATA[$i - $a]]></code>
       <code><![CDATA[$level * 100]]></code>
       <code><![CDATA[$m * ($b - $m)]]></code>
       <code><![CDATA[$m - $grand]]></code>
       <code><![CDATA[$m1 - ($m2 ?? 0)]]></code>
+      <code><![CDATA[$my - $b * $mx]]></code>
       <code><![CDATA[$n * $p0]]></code>
       <code><![CDATA[$n * $p0]]></code>
       <code><![CDATA[$n * ($n + 1) * (2 * $n + 1) / 24 - $ties / 48]]></code>
       <code><![CDATA[$n * ($n + 1) / 2 - $plus]]></code>
       <code><![CDATA[$n1 * $n2 - $u1]]></code>
       <code><![CDATA[$n1 * $n2 / 12 * (($n + 1) - $ties / ($n * ($n - 1)))]]></code>
+      <code><![CDATA[$o - $e]]></code>
+      <code><![CDATA[$p * $total]]></code>
       <code><![CDATA[$p / 2]]></code>
       <code><![CDATA[$p0]]></code>
       <code><![CDATA[$p0]]></code>
@@ -883,6 +857,7 @@
       <code><![CDATA[$total * (min(count($rows), count($rows[0])) - 1)]]></code>
       <code><![CDATA[$total / count($o)]]></code>
       <code><![CDATA[$u - $n1 * $n2 / 2]]></code>
+      <code><![CDATA[$v - $mean]]></code>
       <code><![CDATA[$v1 / $n1]]></code>
       <code><![CDATA[$v1 / $n1]]></code>
       <code><![CDATA[$v1 / $n1]]></code>
@@ -897,12 +872,19 @@
       <code><![CDATA[$x + $i]]></code>
       <code><![CDATA[$x + 1]]></code>
       <code><![CDATA[$x -= 1]]></code>
+      <code><![CDATA[$x[$i] - $mx]]></code>
+      <code><![CDATA[$x[$i] - $mx]]></code>
+      <code><![CDATA[$y[$i] - $my]]></code>
+      <code><![CDATA[$y[$i] - $my]]></code>
       <code><![CDATA[$z * $z / 2]]></code>
+      <code><![CDATA[($a - $b) ** 2 / $b]]></code>
       <code><![CDATA[($lo + $hi) / 2]]></code>
       <code><![CDATA[($lo + $hi) / 2]]></code>
       <code><![CDATA[($n + 1) - $ties / ($n * ($n - 1))]]></code>
       <code><![CDATA[($n1 - 1) * $v1]]></code>
       <code><![CDATA[($n2 - 1) * $v2]]></code>
+      <code><![CDATA[($o - $e) ** 2 / $e]]></code>
+      <code><![CDATA[($u - $n1 * $n2 / 2) / $sigma]]></code>
       <code><![CDATA[($v1 / $n1) ** 2 / ($n1 - 1)]]></code>
       <code><![CDATA[($v2 / $n2) ** 2 / ($n2 - 1)]]></code>
       <code><![CDATA[(($n1 - 1) * $v1 + ($n2 - 1) * $v2) / ($n1 + $n2 - 2)]]></code>
