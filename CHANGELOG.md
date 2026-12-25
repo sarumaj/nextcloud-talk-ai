@@ -16,14 +16,17 @@
   and limits edited in place, revoke); the emergency stop (`occ talk_ai:stop all`) makes the API
   answer 503 until the bot is started again.
 
-- **engines:** people's own sign-ins to a CLI engine, first `antigravity-cli`: each person
+- **engines:** people's own sign-ins to a CLI engine, Antigravity first: each person
   signs in with their own Google account under Personal settings → AI in Talk (the CLI's sign-in
   run in a home of their own, the URL shown, the code pasted back, then "Signed in as …"), and
   from then on their questions and the API keys bound to them run on it; *Sign out* removes it.
   Off unless offered (`personal_login_<engine>`); whether someone without one gets the shared
   login is set per engine, for Talk (`personal_fallback_<engine>`, yes) and for bound keys
   (`personal_fallback_api_<engine>`, no). `occ talk_ai:personal-login` lists and removes them; a
-  deleted user's homes go with them, and so do the API keys bound to them.
+  deleted user's homes go with them, and so do the API keys bound to them. Every CLI engine
+  has one: `claude-cli` (`claude setup-token`, its year-long token kept and given to Claude
+  Code), `codex-cli` (`codex login --device-auth`: a link and a one-time code) and `vibe-cli` (a
+  Mistral API key pasted on the page).
 
 ### Changed
 

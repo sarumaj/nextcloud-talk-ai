@@ -397,6 +397,14 @@ OC.L10N.register(
         "Not signed in: the bot answers you as your administrator set it up.": "Nie zalogowano: bot odpowiada ci tak, jak skonfigurował go administrator.",
         "Sign in with your {provider} account": "Zaloguj się kontem {provider}",
         "No sign-in is offered here.": "Nie udostępniono tu żadnego logowania.",
-        "The sign-ins could not be loaded.": "Nie udało się wczytać logowań."
+        "The sign-ins could not be loaded.": "Nie udało się wczytać logowań.",
+        "Claude with your Claude subscription (Claude Code)": "Claude z twoją subskrypcją Claude (Claude Code)",
+        "ChatGPT with your ChatGPT subscription (Codex)": "ChatGPT z twoją subskrypcją ChatGPT (Codex)",
+        "Mistral with your own API key (Mistral Vibe)": "Mistral z twoim własnym kluczem API (Mistral Vibe)",
+        "That is no API key: paste it as Mistral shows it, without spaces.": "To nie jest klucz API: wklej go tak, jak pokazuje Mistral, bez spacji.",
+        "Your API key is saved.": "Twój klucz API jest zapisany.",
+        "Once you have signed in there, this page notices by itself.": "Gdy się tam zalogujesz, ta strona sama to zauważy.",
+        "Save the key": "Zapisz klucz",
+        "Your {provider} API key (from your account's console):": "Twój klucz API {provider} (z konsoli twojego konta):"
     },
     "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");

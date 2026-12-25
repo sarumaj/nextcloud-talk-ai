@@ -80,11 +80,11 @@ class PersonalLoginsTest extends TestCase {
 	}
 
 	/** The status once $done says so, within ten seconds. */
-	private function until(string $uid, callable $done): array {
+	private function until(string $uid, callable $done, string $engine = 'antigravity-cli'): array {
 		$logins = $this->logins();
 		$deadline = microtime(true) + 10;
 		do {
-			$status = $logins->status($uid, 'antigravity-cli');
+			$status = $logins->status($uid, $engine);
 			if ($done($status)) {
 				return $status;
 			}
@@ -336,6 +336,90 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertSame('Hi link done', trim((string)preg_replace('/\s+/', ' ', str_replace('https://accounts.google.com/o/oauth2/auth?x=1', '', $text))));
 	}
 
+	/** Offers the engine with a fake CLI of tests/fixtures as its binary. */
+	private function offer(string $engine, string $fake): void {
+		$this->values['personal_login_' . $engine] = 'yes';
+		$this->values['ai_engine_' . $engine] = json_encode(['binary' => dirname(__DIR__) . '/tests/fixtures/' . $fake, 'php' => PHP_BINARY,
+			'home' => $this->shared, 'path' => '/usr/local/bin:/usr/bin:/bin']);
+	}
+
+	public function testClaudesSetupTokenIsKeptInTheHomeAndNeverInTheOutput(): void {
+		$this->offer('claude-cli', 'fake-claude-login');
+		$logins = $this->logins();
+		$logins->start('anna', 'claude-cli');
+		$waiting = $this->until('anna', fn (array $s) => $s['state'] === 'waiting', 'claude-cli');
+		$person = $this->homes()->personDir('anna');
+		$lines = array_map(fn (string $l) => json_decode($l, true), file($person . '/fake-login.log') ?: []);
+		$this->assertSame(['setup-token'], $lines[0]['argv']);
+		$this->assertSame($lines[1]['url'], $waiting['url']);
+		$this->assertTrue($waiting['input']);
+		$logins->submit('anna', 'claude-cli', 'good-code');
+		$output = '';
+		$done = $this->until('anna', function (array $s) use ($person, &$output): bool {
+			$output .= (string)@file_get_contents($person . '/login/output.log');
+			return $s['state'] === 'signed-in';
+		}, 'claude-cli');
+		$this->assertSame('signed-in', $done['state']);
+		$token = (string)json_decode((string)file($person . '/fake-login.log')[2], true)['token'];
+		$home = $person . '/claude-cli';
+		$this->assertSame($token, file_get_contents($home . '/' . \OCA\TalkAi\Ai\Engine\ClaudeCli::TOKEN_FILE));
+		$this->assertSame('0600', substr(sprintf('%o', fileperms($home . '/' . \OCA\TalkAi\Ai\Engine\ClaudeCli::TOKEN_FILE)), -4));
+		$this->assertStringNotContainsString('sk-ant-oat', $output, 'the token never in what the runner saves of the screen');
+		$engine = new \OCA\TalkAi\Ai\Engine\ClaudeCli(['home' => $home]);
+		$env = (new \ReflectionMethod($engine, 'env'))->invoke($engine);
+		$this->assertSame($token, $env['CLAUDE_CODE_OAUTH_TOKEN'], 'Claude Code gets it as its token');
+		$this->assertSame(['home' => $home], $this->homes()->settings('claude-cli', 'anna'));
+	}
+
+	public function testCodexShowsItsLinkAndCodeAndSignsInByItself(): void {
+		$this->offer('codex-cli', 'fake-codex-login');
+		$logins = $this->logins();
+		$logins->start('anna', 'codex-cli');
+		$waiting = $this->until('anna', fn (array $s) => $s['state'] === 'waiting', 'codex-cli');
+		$this->assertSame('https://auth.openai.com/codex/device', $waiting['url']);
+		$this->assertSame('QX7K-4MZP', $waiting['code']);
+		$this->assertFalse($waiting['input'], 'nothing to paste back');
+		try {
+			$logins->submit('anna', 'codex-cli', 'anything');
+			$this->fail('Codex takes no code');
+		} catch (\DomainException $e) {
+			$this->assertSame('not-waiting', $e->getMessage());
+		}
+		touch($this->root . '/fake-codex-approved');
+		$this->until('anna', fn (array $s) => $s['state'] === 'signed-in', 'codex-cli');
+		$this->assertTrue($this->homes()->signedIn('anna', 'codex-cli'));
+		$this->assertFalse($this->homes()->signedIn('anna', 'antigravity-cli'), 'one engine\'s sign-in is not another\'s');
+	}
+
+	public function testMistralTakesAPastedKey(): void {
+		$this->values['personal_login_vibe-cli'] = 'yes';
+		$logins = $this->logins();
+		try {
+			$logins->start('anna', 'vibe-cli');
+			$this->fail('no CLI sign-in for Vibe');
+		} catch (\DomainException $e) {
+			$this->assertSame('use-key', $e->getMessage());
+		}
+		foreach (["abc\nMISTRAL_API_KEY=x", 'short', 'with space ' . str_repeat('a', 30)] as $bad) {
+			try {
+				$logins->saveKey('anna', 'vibe-cli', $bad);
+				$this->fail('not a key: ' . $bad);
+			} catch (\DomainException $e) {
+				$this->assertSame('bad-key', $e->getMessage());
+			}
+		}
+		$status = $logins->saveKey('anna', 'vibe-cli', str_repeat('Ab3', 11));
+		$this->assertSame(['signed-in', 'key'], [$status['state'], $status['kind']]);
+		$file = $this->homes()->home('anna', 'vibe-cli') . '/' . \OCA\TalkAi\Ai\Engine\VibeCli::SIGN_IN_ENV;
+		$this->assertSame('MISTRAL_API_KEY=' . str_repeat('Ab3', 11) . "\n", file_get_contents($file));
+		$this->assertSame('0600', substr(sprintf('%o', fileperms($file)), -4));
+		$this->assertTrue($logins->signOut('anna', 'vibe-cli'));
+		$this->assertFileDoesNotExist($file);
+		$this->values['personal_login_vibe-cli'] = 'no';
+		$this->expectException(\DomainException::class);
+		$logins->saveKey('anna', 'vibe-cli', str_repeat('Ab3', 11));
+	}
+
 	public function testThePageActsForTheSignedInPersonAlone(): void {
 		$this->signIn('anna');
 		$this->signIn('ben');
@@ -365,5 +449,12 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertSame(404, $controller->start('antigravity-cli')->getStatus(), 'no new one');
 		$this->assertSame('signed-out', $controller->signOut('antigravity-cli')->getData()['state'], 'but the person can still remove theirs');
 		$this->assertSame([], $controller->index()->getData()['engines']);
+		// Each offered engine has its own sign-in on the page.
+		$this->values['personal_login_codex-cli'] = 'yes';
+		$this->values['personal_login_vibe-cli'] = 'yes';
+		$this->assertSame(['codex-cli', 'vibe-cli'], array_column($controller->index()->getData()['engines'], 'engine'));
+		$this->assertSame(400, $controller->saveKey('vibe-cli', 'no')->getStatus());
+		$this->assertSame('signed-in', $controller->saveKey('vibe-cli', str_repeat('k', 32))->getData()['state']);
+		$this->assertFalse($this->homes()->signedIn('ben', 'vibe-cli'));
 	}
 }

@@ -144,8 +144,8 @@ Other self-hosted apps can use the same engines through an OpenAI-compatible API
 completions, off by default, a key per app, kept under Administration settings → AI in Talk;
 [OpenAI-compatible API](docs/admin.md#openai-compatible-api)).
 
-Each person can sign in to Gemini with their own subscription under Personal settings → AI in
-Talk, so their questions run on their own account and on nobody else's
+Each person can sign in to Gemini, Claude, ChatGPT or Mistral with their own subscription under
+Personal settings → AI in Talk, so their questions run on their own account and on nobody else's
 ([People's own sign-ins](docs/admin.md#peoples-own-sign-ins)).
 
 ### The document sandbox (optional)

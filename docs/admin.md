@@ -177,9 +177,18 @@ A subscription is one person's. Instead of one shared sign-in, each person can s
 engine with their own account, self-service, under **Personal settings → AI in Talk**: their
 questions in Talk (and in the app's other ways in, such as the OCS API and Nextcloud's
 Assistant) and API keys bound to them then run on their own login, which nobody else's
-questions use. The first engine is `antigravity-cli` (Gemini with a Google account); the same
-mechanism takes `claude-cli`, `codex-cli` and `vibe-cli` once their sign-in is described
-(`Ai\PersonalHomes::ENGINES`).
+questions use. Every CLI engine has one, each offered on its own; the personal settings list
+each offered engine with its own sign-in, status and sign-out:
+
+| Engine            | How the person signs in                                                                                     | Kept in the home                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `antigravity-cli` | `agy`: login menu (the runner chooses Google OAuth), a URL on `accounts.google.com`, the code pasted back   | `.gemini/antigravity-cli/…-oauth-token`    |
+| `claude-cli`      | `claude setup-token`: a URL on `claude.com`, the code pasted back; the token it prints (a year) is kept     | `.claude-oauth-token` (given as a token)   |
+| `codex-cli`       | `codex login --device-auth`: a link on `auth.openai.com` and a one-time code to enter there; nothing pasted | `.codex/auth.json` (`.codex` made first)   |
+| `vibe-cli`        | a Mistral API key pasted on the page (Vibe signs in only through its interactive wizard)                    | `.vibe/.env` (`MISTRAL_API_KEY`)           |
+
+Claude Code gets a kept token as `CLAUDE_CODE_OAUTH_TOKEN` (from `.claude-oauth-token` in its
+home, the shared home too); Claude's token is taken out of what the runner saves of the screen.
 
 ```bash
 occ config:app:set talk_ai personal_login_antigravity-cli --value yes          # offer it
@@ -219,14 +228,13 @@ abandoned sign-in left. A sign-out that could not remove everything says so (an 
 "done"). A deleted user's API keys are revoked too, so that a new user with the same id gets
 none of them.
 
-**Signing in:** *Sign in with your Google account* starts the CLI's own sign-in in the person's
+**Signing in:** *Sign in with your … account* starts the CLI's own sign-in in the person's
 home, apart from the web request (`lib/Ai/Bridge/login.php`, with PHP's command line, in a
-terminal of its own): `agy` first offers a menu of login methods, where the runner chooses
-*Google OAuth*; then it prints a URL on `accounts.google.com` and asks for the authorization
-code. The page shows the URL; the person signs in there and pastes the code back, which goes to
-the CLI; once its sign-in file is
-in the home the page says "Signed in as …" (the account where the CLI names it). Only that URL,
-a device code and the account are taken from what the CLI prints. One sign-in per person at a
+terminal of its own), as in the table above: the page shows the URL (on the provider's host
+only) and a device code where there is one, takes the code to paste back where the CLI asks for
+one, and says "Signed in" once the sign-in file is in the home (as whom, where the CLI names
+the account). Only that URL, a device code, the account and Claude's token are taken from what
+the CLI prints. One sign-in per person at a
 time, ten minutes at most; starts (10) and codes (30) per ten minutes and person are limited.
 Only the person themselves starts, sees and ends their sign-in (the requests carry no user id);
 administrators see who is signed in, not the credentials, and remove one with occ. A personal
@@ -239,6 +247,9 @@ HomeLab's `ai-cli-sandbox`) must accept a `HOME` of the form `<root>/<32 hex dig
 alone, read and write: no other person's home, not the shared one, not `<root>` itself or the
 `login/` directory beside the home. Any other `HOME` than the shared one must be refused, never
 quietly replaced by the shared home (the person would then use the shared subscription). The
+engine's directory name goes with the tool (`agy` with `antigravity-cli`, `claude` with
+`claude-cli`, `codex` with `codex-cli`, `vibe` with `vibe-cli`); a token the wrapper hands over
+itself (Claude's) comes from the chosen home alone. The
 sign-in, the questions, the model list and the clean-up all run through the same wrapper. The
 shared home must not contain `<root>`. Without such a wrapper the CLI runs as the web server user,
 which can read every home.

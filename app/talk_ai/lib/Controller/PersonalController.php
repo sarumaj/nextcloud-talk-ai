@@ -54,6 +54,13 @@ class PersonalController extends Controller {
 		return $this->run($engine, false, fn (string $uid) => $this->logins->submit($uid, $engine, $code));
 	}
 
+	/** An API key as the person's sign-in, for an engine without a sign-in of its own to run (Vibe). */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 10, period: 600)]
+	public function saveKey(string $engine, #[\SensitiveParameter] string $key = ''): DataResponse {
+		return $this->run($engine, false, fn (string $uid) => $this->logins->saveKey($uid, $engine, $key));
+	}
+
 	#[NoAdminRequired]
 	public function cancel(string $engine): DataResponse {
 		return $this->run($engine, true, function (string $uid) use ($engine): array {

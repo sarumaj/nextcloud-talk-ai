@@ -1,0 +1,39 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * OpenAI Codex's `codex login --device-auth` as the tests need it (PersonalLoginsTest), with the
+ * screen the real one shows (recorded 2026-12-25, v0.179.0): the steps, the link
+ * https://auth.openai.com/codex/device and a one-time code; nothing to paste back. It refuses to
+ * start when its CODEX_HOME ($HOME/.codex) does not exist, as the real one does. It signs in
+ * (writes .codex/auth.json, says so and ends) once <root>/fake-codex-approved exists beside the
+ * people's directories: the person approving the code in the browser. It logs its arguments and
+ * its environment's names to $HOME/../fake-login.log.
+ */
+
+$home = (string)getenv('HOME');
+$log = fn (array $entry) => file_put_contents(dirname($home) . '/fake-login.log', json_encode($entry) . "\n", FILE_APPEND);
+$log(['env' => array_keys(getenv()), 'tty' => posix_isatty(STDIN), 'argv' => array_slice($_SERVER['argv'], 1)]);
+if (array_slice($_SERVER['argv'], 1) !== ['login', '--device-auth']) {
+	exit(2);
+}
+if (!is_dir($home . '/.codex')) {
+	fwrite(STDERR, "Error loading configuration: CODEX_HOME points to \"$home/.codex\", but that path does not exist\n");
+	exit(1);
+}
+echo "\nWelcome to Codex [v\e[90m0.179.0\e[0m]\n\e[90mOpenAI's command-line coding agent\e[0m\n\n";
+echo "Follow these steps to sign in with ChatGPT using device code authorization:\n\n";
+echo "1. Open this link in your browser and sign in to your account\n   \e[94mhttps://auth.openai.com/codex/device\e[0m\n\n";
+echo "2. Enter this one-time code \e[90m(expires in 15 minutes)\e[0m\n   \e[94mQX7K-4MZP\e[0m\n\n";
+echo "\e[90mDevice codes are a common phishing target. Never share this code.\e[0m\n\n";
+echo "Continue only if you started this login in Codex. If a website or another person gave you this code, cancel.\n";
+while (!is_file(dirname($home, 2) . '/fake-codex-approved')) {
+	usleep(100000);
+}
+file_put_contents($home . '/.codex/auth.json', '{"OPENAI_API_KEY":null,"tokens":{"access_token":"secret"}}');
+echo "Successfully logged in\n";
+exit(0);

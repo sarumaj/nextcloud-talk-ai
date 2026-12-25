@@ -24,6 +24,8 @@ namespace OCA\TalkAi\Ai;
  * taken from what the CLI prints; nothing else of it reaches the person or the log.
  */
 class PersonalLogins {
+	/** Each CLI's binary when its engine's settings name none. */
+	private const BINARIES = ['antigravity-cli' => 'agy', 'claude-cli' => 'claude', 'codex-cli' => 'codex', 'vibe-cli' => 'vibe'];
 	/** Seconds a sign-in may take, from its start. */
 	public const TIMEOUT = 600;
 	/** A runner whose heartbeat is older than this (seconds) is taken for dead. */
@@ -47,6 +49,10 @@ class PersonalLogins {
 		if (!$this->homes->offered($engine)) {
 			throw new \DomainException('not-offered');
 		}
+		if (PersonalHomes::ENGINES[$engine]['kind'] !== 'cli') {
+			// An API key is pasted, not signed in with (saveKey()).
+			throw new \DomainException('use-key');
+		}
 		return $this->locked($userId, true, function () use ($userId, $engine): array {
 			if ($this->homes->signedIn($userId, $engine)) {
 				throw new \DomainException('signed-in');
@@ -60,7 +66,7 @@ class PersonalLogins {
 				return $this->status($userId, $engine);
 			}
 			$settings = $this->config->engine($engine);
-			$binary = self::binary($settings);
+			$binary = self::binary($settings, self::BINARIES[$engine] ?? '');
 			if ($binary === '') {
 				throw new \DomainException('no-cli');
 			}
@@ -81,7 +87,8 @@ class PersonalLogins {
 			$def = PersonalHomes::ENGINES[$engine];
 			$env = ['HOME' => $home, 'PATH' => (string)($settings['path'] ?? '/usr/local/bin:/usr/bin:/bin'), 'LANG' => 'C.UTF-8'] + $def['env'];
 			file_put_contents($dir . '/spec.json', json_encode(['engine' => $engine, 'argv' => [$binary, ...$def['login']], 'env' => $env, 'home' => $home,
-				'signIn' => $def['signIn'], 'pty' => $def['pty'], 'input' => $def['input'], 'answers' => $def['answers'], 'timeout' => self::TIMEOUT],
+				'signIn' => $def['signIn'], 'pty' => $def['pty'], 'input' => $def['input'], 'answers' => $def['answers'], 'capture' => $def['capture'],
+				'timeout' => self::TIMEOUT],
 				JSON_UNESCAPED_SLASHES));
 			$this->spawn($php, $dir);
 			return $this->status($userId, $engine);
@@ -93,12 +100,12 @@ class PersonalLogins {
 	 * to open and the code to enter where there are, whether a code is to be pasted back, why it
 	 * failed, and once signed in the account, since when and when last used.
 	 *
-	 * @return array{engine: string, provider: string, state: string, url: string, code: string, input: bool, reason: string,
+	 * @return array{engine: string, provider: string, kind: string, state: string, url: string, code: string, input: bool, reason: string,
 	 *     account: string, since: int, used: int, deadline: int}
 	 */
 	public function status(string $userId, string $engine): array {
 		$def = PersonalHomes::ENGINES[$engine] ?? null;
-		$out = ['engine' => $engine, 'provider' => $def['provider'] ?? '', 'state' => 'signed-out', 'url' => '', 'code' => '',
+		$out = ['engine' => $engine, 'provider' => $def['provider'] ?? '', 'kind' => $def['kind'] ?? 'cli', 'state' => 'signed-out', 'url' => '', 'code' => '',
 			'input' => false, 'reason' => '', 'account' => '', 'since' => 0, 'used' => 0, 'deadline' => 0];
 		if ($def === null) {
 			return $out;
@@ -141,6 +148,21 @@ class PersonalLogins {
 		}
 		$final = (string)$state['state'];
 		return ['state' => 'failed', 'reason' => in_array($final, ['expired', 'cancelled'], true) ? $final : 'failed'] + $out;
+	}
+
+	/**
+	 * Keeps the API key the person pasted as their sign-in (an engine of kind "key").
+	 *
+	 * @throws \DomainException not-offered, bad-key, not-a-key-engine
+	 */
+	public function saveKey(string $userId, string $engine, #[\SensitiveParameter] string $key): array {
+		if (!$this->homes->offered($engine)) {
+			throw new \DomainException('not-offered');
+		}
+		return $this->locked($userId, true, function () use ($userId, $engine, $key): array {
+			$this->homes->saveKey($userId, $engine, $key);
+			return $this->status($userId, $engine);
+		});
 	}
 
 	/**
@@ -345,8 +367,8 @@ class PersonalLogins {
 	}
 
 	/** The CLI's binary from the engine's settings (a name looked up in its PATH), or '' when there is none to run. */
-	private static function binary(array $settings): string {
-		$binary = (string)($settings['binary'] ?? 'agy');
+	private static function binary(array $settings, string $default): string {
+		$binary = (string)($settings['binary'] ?? $default);
 		if (!str_contains($binary, '/')) {
 			foreach (explode(':', (string)($settings['path'] ?? '/usr/local/bin:/usr/bin:/bin')) as $dir) {
 				if (is_file($dir . '/' . $binary) && is_executable($dir . '/' . $binary)) {
