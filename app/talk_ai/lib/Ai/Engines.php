@@ -168,15 +168,21 @@ class Engines {
 	}
 
 	private function one(string $name, ?string $model): Engine {
-		$key = $name . '|' . $model . '|' . (self::$person ?? '') . '|' . (self::$bound ? 'key' : '');
-		if (!isset($this->built[$key])) {
-			$this->own = false;
-			$engine = $this->build($name, $model);
-			// A person's own sign-in is not the engine's: its state (a sign-in that ran out) stays out of
-			// the engine's monitoring, which is about the shared one.
-			$this->built[$key] = $this->watch !== null && !$this->own ? new Engine\Watched($name, $engine, $this->watch) : $engine;
+		$key = $name . "\n" . (string)$model;
+		if (self::$person === null && isset($this->built[$key])) {
+			return $this->built[$key];
 		}
-		return $this->built[$key];
+		$this->own = false;
+		$engine = $this->build($name, $model);
+		// A person's own sign-in is not the engine's: its state (a sign-in that ran out) stays out of
+		// the engine's monitoring, which is about the shared one.
+		$engine = $this->watch !== null && !$this->own ? new Engine\Watched($name, $engine, $this->watch) : $engine;
+		// For a person the choice is made anew each time (a sign-in made or removed meanwhile, in a
+		// worker that runs for hours); the shared engines are built once.
+		if (self::$person === null) {
+			$this->built[$key] = $engine;
+		}
+		return $engine;
 	}
 
 	private function build(string $name, ?string $model): Engine {

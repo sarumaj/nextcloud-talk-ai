@@ -29,7 +29,7 @@ class PersonalLogins {
 	/** A runner whose heartbeat is older than this (seconds) is taken for dead. */
 	private const STALE = 30;
 	/** Seconds a code handed to the CLI counts as being checked. */
-	private const CHECKING = 20;
+	private const CHECKING = 5;
 	/** A finished attempt's directory is kept this long (seconds) for its last status. */
 	private const KEEP = 600;
 
@@ -125,7 +125,8 @@ class PersonalLogins {
 			return $out;
 		}
 		if ($state === null || ($state['state'] ?? '') === 'running') {
-			if (!$this->running($dir) && $state !== null) {
+			// A runner that never wrote its state, or whose heartbeat stopped, is not coming back.
+			if (!$this->running($dir)) {
 				return ['state' => 'failed', 'reason' => 'stopped'] + $out;
 			}
 			$found = self::found($dir, $def);
@@ -143,7 +144,7 @@ class PersonalLogins {
 	 *
 	 * @throws \DomainException not-waiting, bad-code
 	 */
-	public function submit(string $userId, string $engine, string $code): array {
+	public function submit(string $userId, string $engine, #[\SensitiveParameter] string $code): array {
 		$code = trim($code);
 		// A code or the whole URL the browser landed on: printable, no spaces, nothing a terminal acts on.
 		if (preg_match('/^[\x21-\x7e]{1,4096}$/', $code) !== 1) {
@@ -152,7 +153,9 @@ class PersonalLogins {
 		return $this->locked($userId, false, function () use ($userId, $engine, $code): array {
 			$dir = $this->loginDir($userId);
 			$spec = $this->spec($dir);
-			if ($spec === null || ($spec['engine'] ?? '') !== $engine || !($spec['input'] ?? false) || !$this->running($dir)) {
+			// Only while the CLI waits for a code: its URL is out, no code is being checked, it has no sign-in yet.
+			$status = $this->status($userId, $engine);
+			if ($spec === null || ($spec['engine'] ?? '') !== $engine || !($spec['input'] ?? false) || $status['state'] !== 'waiting' || $status['url'] === '') {
 				throw new \DomainException('not-waiting');
 			}
 			$tmp = $dir . '/input.' . bin2hex(random_bytes(4));
@@ -194,7 +197,7 @@ class PersonalLogins {
 
 	/** Everything of the person (their user is deleted): any attempt stopped, every home removed. */
 	public function removePerson(string $userId): void {
-		$this->stop($this->loginDir($userId));
+		$this->locked($userId, false, fn () => $this->stop($this->loginDir($userId)));
 		$this->homes->remove($userId);
 	}
 
@@ -204,7 +207,7 @@ class PersonalLogins {
 	 */
 	public function clean(): int {
 		$cleaned = 0;
-		foreach ($this->homes->people() as $uid => $person) {
+		foreach ($this->homes->people() as ['uid' => $uid, 'dir' => $person]) {
 			$this->locked($uid, false, function () use ($uid, $person, &$cleaned): void {
 				$dir = $person . '/login';
 				$state = $this->state($dir);
@@ -357,10 +360,12 @@ class PersonalLogins {
 		}
 		$lock = @fopen($person . '/lock', 'c');
 		if ($lock === false) {
-			return $work();
+			throw new \RuntimeException('cannot open the lock of a personal sign-in');
 		}
 		try {
-			flock($lock, LOCK_EX);
+			if (!flock($lock, LOCK_EX)) {
+				throw new \RuntimeException('cannot lock a personal sign-in');
+			}
 			return $work();
 		} finally {
 			flock($lock, LOCK_UN);

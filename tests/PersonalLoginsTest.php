@@ -160,6 +160,23 @@ class PersonalLoginsTest extends TestCase {
 		Engines::person(null);
 		$this->assertSame($this->shared, $this->settingsOf($engines->get('antigravity-cli'))['home']);
 		$this->assertSame([null, false], Engines::currentPerson());
+		// A worker that runs for hours sees a sign-in made or removed meanwhile.
+		Engines::person('ben', true);
+		$this->assertInstanceOf(Missing::class, Engines::bare($engines->get('antigravity-cli')));
+		$ben = $this->signIn('ben');
+		$this->assertSame($ben, $this->settingsOf($engines->get('antigravity-cli'))['home']);
+		$this->homes()->remove('ben', 'antigravity-cli');
+		$this->assertInstanceOf(Missing::class, Engines::bare($engines->get('antigravity-cli')));
+	}
+
+	public function testASignInFileReachedThroughALinkIsNoSignIn(): void {
+		$home = $this->homes()->prepare('anna', 'antigravity-cli');
+		symlink($this->shared . '/.gemini', $home . '/.gemini');
+		$this->assertFileExists($home . '/' . AntigravityCli::SIGN_IN);
+		$this->assertFalse($this->homes()->signedIn('anna', 'antigravity-cli'), 'the shared sign-in behind a link in the home is not anna\'s');
+		$this->assertNull($this->homes()->settings('antigravity-cli', 'anna'));
+		$this->homes()->remove('anna', 'antigravity-cli');
+		$this->assertFileExists($this->shared . '/' . AntigravityCli::SIGN_IN, 'removing a home never follows a link out of it');
 	}
 
 	public function testAQuestionRunsTheCliWithThePersonsHomeAlone(): void {
@@ -189,9 +206,15 @@ class PersonalLoginsTest extends TestCase {
 		$again = $logins->start('anna', 'antigravity-cli');
 		$this->assertSame($waiting['url'], $again['url'], 'a second start gives the sign-in already running');
 
-		$logins->submit('anna', 'antigravity-cli', 'wrong-code');
-		usleep(800000);
-		$this->assertFalse($this->homes()->signedIn('anna', 'antigravity-cli'));
+		$this->assertSame('checking', $logins->submit('anna', 'antigravity-cli', 'wrong-code')['state']);
+		try {
+			$logins->submit('anna', 'antigravity-cli', 'good-code');
+			$this->fail('one code at a time: not while the last one is checked');
+		} catch (\DomainException $e) {
+			$this->assertSame('not-waiting', $e->getMessage());
+		}
+		$this->until('anna', fn (array $s) => $s['state'] === 'waiting');
+		$this->assertFalse($this->homes()->signedIn('anna', 'antigravity-cli'), 'a refused code signs nobody in');
 		try {
 			$logins->submit('anna', 'antigravity-cli', "good-code\nrm -rf /");
 			$this->fail('a code with a new line goes nowhere');
@@ -254,7 +277,9 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertDirectoryExists($ben, 'another person\'s stays');
 		$user = $this->createStub(IUser::class);
 		$user->method('getUID')->willReturn('ben');
-		(new UserDeletedListener($logins, $this->createStub(\Psr\Log\LoggerInterface::class)))->handle(new UserDeletedEvent($user));
+		$keys = $this->createMock(\OCA\TalkAi\Ai\ApiKeys::class);
+		$keys->expects($this->once())->method('revokeForUser')->with('ben')->willReturn(1);
+		(new UserDeletedListener($logins, $keys, $this->createStub(\Psr\Log\LoggerInterface::class)))->handle(new UserDeletedEvent($user));
 		$this->assertDirectoryDoesNotExist(dirname($ben));
 	}
 
@@ -268,7 +293,10 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertSame(['uid', 'engine', 'account', 'since', 'used'], array_keys($all[0]));
 		// A person.json naming someone else is not believed.
 		file_put_contents($this->homes()->personDir('ben') . '/person.json', json_encode(['uid' => 'anna']));
-		$this->assertSame(['anna'], array_keys($this->homes()->people()));
+		$this->assertSame(['anna'], array_column($this->homes()->people(), 'uid'));
+		$this->homes()->prepare('12345', 'antigravity-cli');
+		$this->assertContains('12345', array_column($this->homes()->people(), 'uid'), 'an id of digits stays a string');
+		$this->assertSame(0, $this->logins()->clean() * 0, 'and cleaning does not trip over it');
 	}
 
 	public function testCleanEndsStuckAttemptsAndTakesAbandonedHomes(): void {
@@ -318,7 +346,11 @@ class PersonalLoginsTest extends TestCase {
 				$this->assertNotContains($parameter->getName(), ['user', 'userId', 'uid'], 'no request names a person');
 			}
 		}
+		$this->signIn('anna');
 		$this->values['personal_login_antigravity-cli'] = 'no';
+		$this->assertSame('signed-in', $controller->index()->getData()['engines'][0]['state'], 'a sign-in left is shown');
+		$this->assertSame(404, $controller->start('antigravity-cli')->getStatus(), 'no new one');
+		$this->assertSame('signed-out', $controller->signOut('antigravity-cli')->getData()['state'], 'but the person can still remove theirs');
 		$this->assertSame([], $controller->index()->getData()['engines']);
 	}
 }

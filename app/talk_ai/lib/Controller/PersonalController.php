@@ -34,28 +34,29 @@ class PersonalController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/** The person's sign-in to each engine where personal sign-ins are offered. */
+	/** The person's sign-in to each engine where personal sign-ins are offered, or where they still have one. */
 	#[NoAdminRequired]
 	public function index(): DataResponse {
 		$uid = $this->uid();
-		return new DataResponse(['engines' => array_map(fn (string $engine) => $this->logins->status($uid, $engine), $this->homes->offeredEngines())]);
+		$engines = array_filter(array_keys(PersonalHomes::ENGINES), fn (string $e) => $this->homes->offered($e) || $this->homes->signedIn($uid, $e));
+		return new DataResponse(['engines' => array_values(array_map(fn (string $engine) => $this->logins->status($uid, $engine), $engines))]);
 	}
 
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 600)]
 	public function start(string $engine): DataResponse {
-		return $this->run($engine, fn (string $uid) => $this->logins->start($uid, $engine));
+		return $this->run($engine, false, fn (string $uid) => $this->logins->start($uid, $engine));
 	}
 
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 600)]
-	public function submit(string $engine, string $code = ''): DataResponse {
-		return $this->run($engine, fn (string $uid) => $this->logins->submit($uid, $engine, $code));
+	public function submit(string $engine, #[\SensitiveParameter] string $code = ''): DataResponse {
+		return $this->run($engine, false, fn (string $uid) => $this->logins->submit($uid, $engine, $code));
 	}
 
 	#[NoAdminRequired]
 	public function cancel(string $engine): DataResponse {
-		return $this->run($engine, function (string $uid) use ($engine): array {
+		return $this->run($engine, true, function (string $uid) use ($engine): array {
 			$this->logins->cancel($uid);
 			return $this->logins->status($uid, $engine);
 		});
@@ -64,15 +65,18 @@ class PersonalController extends Controller {
 	/** Signs out: the person's home for the engine, with its sign-in, is removed. */
 	#[NoAdminRequired]
 	public function signOut(string $engine): DataResponse {
-		return $this->run($engine, function (string $uid) use ($engine): array {
+		return $this->run($engine, true, function (string $uid) use ($engine): array {
 			$this->logins->signOut($uid, $engine);
 			return $this->logins->status($uid, $engine);
 		});
 	}
 
-	/** @param callable(string): array $work */
-	private function run(string $engine, callable $work): DataResponse {
-		if (!$this->homes->offered($engine)) {
+	/**
+	 * @param bool $ending cancel or sign out: also where sign-ins are no longer offered (a person keeps the say over removing theirs)
+	 * @param callable(string): array $work
+	 */
+	private function run(string $engine, bool $ending, callable $work): DataResponse {
+		if (!isset(PersonalHomes::ENGINES[$engine]) || (!$ending && !$this->homes->offered($engine))) {
 			return new DataResponse(['error' => 'not-offered'], Http::STATUS_NOT_FOUND);
 		}
 		try {

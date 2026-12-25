@@ -200,7 +200,11 @@ occ talk_ai:personal-login remove anna           # all of anna's
 
 Without `personal_fallback_*`, a person without a sign-in of their own gets "sign in first"
 (the bot says where; a fallback chain goes on to its next engine). An engine where personal
-sign-ins are not offered answers everyone with its shared sign-in, as before.
+sign-ins are not offered answers everyone with its shared sign-in, as before. The policy is
+about people with an account: guests, federated people and Nextcloud's own tasks (no person)
+always get the shared sign-in, so with a personal subscription as the shared one, keep such
+bots out of conversations with guests. Turning `personal_login_<engine>` off again stops new
+sign-ins and their use; people can still sign out of what is left.
 
 **Homes:** a directory per person and engine, `<root>/<hash of the user id>/<engine>`, used as
 the CLI's `HOME` instead of the shared one. `<root>` is `personal_homes`, else
@@ -211,7 +215,9 @@ account the CLI named, since when and when it was last used (never a credential)
 sign-in runs its working files (`login/`), outside the home. A sandbox around the CLI must give
 each run that one home: see below. The person's homes go when their user is deleted, when they
 sign out, or with `occ talk_ai:personal-login remove`; the hourly clean-up removes what an
-abandoned sign-in left.
+abandoned sign-in left. A sign-out that could not remove everything says so (an error, not
+"done"). A deleted user's API keys are revoked too, so that a new user with the same id gets
+none of them.
 
 **Signing in:** *Sign in with your Google account* starts the CLI's own sign-in in the person's
 home, apart from the web request (`lib/Ai/Bridge/login.php`, with PHP's command line, in a
@@ -224,12 +230,16 @@ Only the person themselves starts, sees and ends their sign-in (the requests car
 administrators see who is signed in, not the credentials, and remove one with occ. A personal
 sign-in's errors stay out of the engine's monitoring, which is about the shared sign-in.
 
-**Sandbox (Landlock):** a wrapper that fixes the CLI's home (as HomeLab's `ai-cli-sandbox`)
-must accept a `HOME` of the form `<root>/<32 hex digits>/<engine>` (the real path, no link,
-directly under the root) and give the run that directory alone, read and write, instead of the
-shared home: no other person's home, not the shared one, not `<root>` itself. The sign-in runs
-through the same wrapper, so it is confined the same way. Without such a wrapper the CLI runs
-as the web server user, which can read every home.
+**Sandbox (Landlock):** every home belongs to the web server user, so only a sandbox around the
+CLI keeps one person's run from another's files. A wrapper that fixes the CLI's home (as
+HomeLab's `ai-cli-sandbox`) must accept a `HOME` of the form `<root>/<32 hex digits>/<engine>`
+(its real path, no link on the way, directly under the root) and give the run that directory
+alone, read and write: no other person's home, not the shared one, not `<root>` itself or the
+`login/` directory beside the home. Any other `HOME` than the shared one must be refused, never
+quietly replaced by the shared home (the person would then use the shared subscription). The
+sign-in, the questions, the model list and the clean-up all run through the same wrapper. The
+shared home must not contain `<root>`. Without such a wrapper the CLI runs as the web server user,
+which can read every home.
 
 ### Migrating from AI-Hub
 

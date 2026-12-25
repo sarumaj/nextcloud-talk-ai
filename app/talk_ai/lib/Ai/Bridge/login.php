@@ -28,6 +28,9 @@ declare(strict_types=1);
 const OUTPUT = 262144;
 const GRACE = 2.0;
 
+// What it writes is the person's alone.
+umask(0077);
+
 $dir = $argv[1] ?? '';
 if ($dir === '' || !is_dir($dir) || is_link($dir)) {
 	exit(2);
@@ -37,6 +40,8 @@ if (!is_array($spec) || !is_array($spec['argv'] ?? null) || $spec['argv'] === []
 	exit(2);
 }
 $home = $spec['home'];
+// The attempt it serves: a new attempt in the same directory has another spec, and this runner then ends.
+$attempt = @fileinode($dir . '/spec.json');
 $started = time();
 $deadline = $started + max(10, min(3600, (int)($spec['timeout'] ?? 600)));
 $state = ['state' => 'running', 'pid' => getmypid(), 'started' => $started, 'deadline' => $deadline, 'updated' => $started, 'exit' => null];
@@ -67,25 +72,36 @@ if (!is_resource($proc)) {
 	$write(['state' => 'failed', 'exit' => -1]);
 	exit(1);
 }
+stream_set_blocking($pipes[0], false);
 stream_set_blocking($pipes[1], false);
+$child = proc_get_status($proc)['pid'];
 $write([]);
 
-$stop = function (string $final) use (&$proc, &$pipes, $write): void {
+/** The CLI and what it started: its process group where it leads one (a terminal's session), else the CLI. */
+$signal = function (int $signal) use (&$proc, $child): void {
+	if ($child > 0 && function_exists('posix_kill') && function_exists('posix_getpgid') && @posix_getpgid($child) === $child) {
+		@posix_kill(-$child, $signal);
+	}
+	proc_terminate($proc, $signal);
+};
+$stop = function (string $final, bool $report = true) use (&$proc, &$pipes, $write, $signal): void {
 	$status = proc_get_status($proc);
 	if ($status['running']) {
-		proc_terminate($proc, 15);
+		$signal(15);
 		for ($i = 0; $i < 20 && proc_get_status($proc)['running']; $i++) {
 			usleep(50000);
 		}
 		if (proc_get_status($proc)['running']) {
-			proc_terminate($proc, 9);
+			$signal(9);
 		}
 	}
 	foreach ($pipes as $pipe) {
 		@fclose($pipe);
 	}
 	proc_close($proc);
-	$write(['state' => $final]);
+	if ($report) {
+		$write(['state' => $final]);
+	}
 	exit(0);
 };
 
@@ -106,6 +122,11 @@ while (true) {
 	}
 	if (is_file($dir . '/cancel')) {
 		$stop('cancelled');
+	}
+	clearstatcache();
+	if (@fileinode($dir . '/spec.json') !== $attempt) {
+		// The attempt was removed or replaced: nothing of this one is written into another's.
+		$stop('cancelled', false);
 	}
 	if (is_file($dir . '/input') && !is_link($dir . '/input')) {
 		$line = (string)@file_get_contents($dir . '/input');

@@ -137,7 +137,10 @@ class PersonalHomes implements PersonalCredentials {
 		}
 		$home = $this->home($userId, $engine);
 		$file = $home . '/' . self::ENGINES[$engine]['signIn'];
-		return !is_link($this->personDir($userId)) && !is_link($home) && is_file($file) && !is_link($file);
+		// The file's real path is where it should be: no link anywhere on the way (root, person, home, the CLI's folders).
+		$root = realpath($this->root());
+		$real = is_file($file) ? realpath($file) : false;
+		return $root !== false && $real !== false && hash_equals($root . substr($file, strlen($this->root())), $real);
 	}
 
 	/**
@@ -169,6 +172,8 @@ class PersonalHomes implements PersonalCredentials {
 	/** A record of the sign-in: the account the CLI named (or ''), and since when. */
 	public function record(string $userId, string $engine, string $account): void {
 		$meta = $this->meta($userId, $engine);
+		// Shown on the page and by occ: no control characters, nothing a terminal or console markup acts on.
+		$account = mb_substr(trim((string)preg_replace('/[\x00-\x1f\x7f-\x9f<>]/u', '', $account)), 0, 200);
 		$meta['account'] = $account !== '' ? $account : (string)($meta['account'] ?? '');
 		$meta['since'] = time();
 		self::writeFile($this->home($userId, $engine) . '.json', (string)json_encode($meta, JSON_UNESCAPED_UNICODE));
@@ -195,7 +200,7 @@ class PersonalHomes implements PersonalCredentials {
 	 */
 	public function all(): array {
 		$out = [];
-		foreach ($this->people() as $uid => $dir) {
+		foreach ($this->people() as ['uid' => $uid]) {
 			foreach (array_keys(self::ENGINES) as $engine) {
 				$info = $this->info($uid, $engine);
 				if ($info['signedIn']) {
@@ -207,7 +212,7 @@ class PersonalHomes implements PersonalCredentials {
 		return $out;
 	}
 
-	/** @return array<string, string> uid => their directory, of everyone with one */
+	/** @return list<array{uid: string, dir: string}> everyone with a directory (a list: an id of digits stays a string) */
 	public function people(): array {
 		$root = $this->root();
 		$out = [];
@@ -223,7 +228,7 @@ class PersonalHomes implements PersonalCredentials {
 			$uid = is_array($person) ? (string)($person['uid'] ?? '') : '';
 			// Only a directory whose name fits the id it names: a file written into another's is not believed.
 			if ($uid !== '' && hash_equals($this->personDir($uid), $dir)) {
-				$out[$uid] = $dir;
+				$out[] = ['uid' => $uid, 'dir' => $dir];
 			}
 		}
 		return $out;
@@ -235,7 +240,8 @@ class PersonalHomes implements PersonalCredentials {
 		if (!file_exists($person) && !is_link($person)) {
 			return false;
 		}
-		if ($engine === null) {
+		if ($engine === null || is_link($person) || !is_dir($person)) {
+			// A link where the person's directory should be is taken away itself, never followed.
 			self::removeTree($person);
 			return true;
 		}
@@ -246,8 +252,20 @@ class PersonalHomes implements PersonalCredentials {
 		return $had;
 	}
 
-	/** Removes a tree without following a symbolic link out of it. */
+	/**
+	 * Removes a tree without following a symbolic link out of it.
+	 *
+	 * @throws \RuntimeException when something of it is left (a sign-out must not say done when it is not)
+	 */
 	public static function removeTree(string $path): void {
+		self::removeQuietly($path);
+		clearstatcache();
+		if (file_exists($path) || is_link($path)) {
+			throw new \RuntimeException('could not remove ' . basename($path));
+		}
+	}
+
+	private static function removeQuietly(string $path): void {
 		if (is_link($path) || is_file($path)) {
 			@unlink($path);
 			return;
@@ -258,7 +276,7 @@ class PersonalHomes implements PersonalCredentials {
 		// The CLI may have left a directory it cannot be listed or entered without.
 		@chmod($path, 0700);
 		foreach (array_diff(@scandir($path) ?: [], ['.', '..']) as $name) {
-			self::removeTree($path . '/' . $name);
+			self::removeQuietly($path . '/' . $name);
 		}
 		@rmdir($path);
 	}

@@ -23,7 +23,7 @@
   Off unless offered (`personal_login_<engine>`); whether someone without one gets the shared
   login is set per engine, for Talk (`personal_fallback_<engine>`, yes) and for bound keys
   (`personal_fallback_api_<engine>`, no). `occ talk_ai:personal-login` lists and removes them; a
-  deleted user's homes go with them.
+  deleted user's homes go with them, and so do the API keys bound to them.
 
 ### Changed
 

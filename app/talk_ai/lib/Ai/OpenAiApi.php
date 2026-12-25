@@ -129,6 +129,9 @@ class OpenAiApi {
 		$schema = self::schema($body['response_format'] ?? null);
 		$status = $this->withModel($model, $user, fn (Engine $engine) => $engine->status())
 			->capped((int)$this->engines->setting('ai_max_images', '0'));
+		if (!$status->ready && $status->reason === Errors::SIGN_IN_FIRST) {
+			throw self::engineError(Errors::SIGN_IN_FIRST);
+		}
 		if (!$status->ready) {
 			// The error word only: a provider's own message stays on the server.
 			$reason = $status->reason === '' || str_starts_with($status->reason, 'provider:') ? Errors::NOT_READY : $status->reason;
@@ -443,6 +446,7 @@ class OpenAiApi {
 	 */
 	private function withModel(string $model, string $user, callable $work): mixed {
 		$previous = Bots::current();
+		$person = Engines::currentPerson();
 		Engines::person($user !== '' ? $user : null, true);
 		try {
 			if (str_starts_with($model, 'bot/')) {
@@ -453,7 +457,7 @@ class OpenAiApi {
 			return $work(str_starts_with($model, 'engine/') ? $this->engines->get(substr($model, 7)) : $this->engines->get());
 		} finally {
 			$this->bots->use($previous);
-			Engines::person(null);
+			Engines::person(...$person);
 		}
 	}
 }
