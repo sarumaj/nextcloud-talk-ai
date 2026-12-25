@@ -28,8 +28,6 @@ class PersonalLogins {
 	public const TIMEOUT = 600;
 	/** A runner whose heartbeat is older than this (seconds) is taken for dead. */
 	private const STALE = 30;
-	/** Seconds a code handed to the CLI counts as being checked. */
-	private const CHECKING = 5;
 	/** A finished attempt's directory is kept this long (seconds) for its last status. */
 	private const KEEP = 600;
 
@@ -130,11 +128,14 @@ class PersonalLogins {
 			if (!$this->running($dir)) {
 				return ['state' => 'failed', 'reason' => 'stopped'] + $out;
 			}
-			$found = self::found($dir, $def);
-			// Waiting for the person once the CLI shows its URL (or code) and, where a code is pasted back, asks for it.
-			$asks = self::asks($dir, $def);
-			// A code handed over is being checked for a while; a CLI that refused it asks again.
-			$checking = is_file($dir . '/submitted') && (int)@filemtime($dir . '/submitted') > time() - self::CHECKING;
+			// One reading of what the CLI printed, for the URL and for its question alike.
+			$raw = self::raw($dir);
+			$found = self::found(TerminalText::plain($raw), $def);
+			// A code handed over is being checked until the CLI asks again (it refused it) or signs in; the
+			// person is asked once the CLI shows its URL (or code) and, where a code is pasted back, asks for it.
+			$since = is_file($dir . '/submitted') ? (int)@file_get_contents($dir . '/submitted') : null;
+			$asks = self::asks(TerminalText::plain(substr($raw, $since ?? 0)), $def);
+			$checking = $since !== null && !$asks;
 			return ['state' => $checking ? 'checking' : (($found['url'] !== '' || $found['code'] !== '') && $asks ? 'waiting' : 'starting'),
 				'url' => $found['url'], 'code' => $found['code'], 'input' => $def['input'], 'deadline' => (int)($state['deadline'] ?? 0)] + $out;
 		}
@@ -165,8 +166,9 @@ class PersonalLogins {
 			$old = umask(0077);
 			try {
 				file_put_contents($tmp, $code);
+				// From here on the CLI's question must come anew before another code is taken.
+				file_put_contents($dir . '/submitted', (string)strlen(self::raw($dir)));
 				rename($tmp, $dir . '/input');
-				touch($dir . '/submitted');
 			} finally {
 				umask($old);
 			}
@@ -302,20 +304,31 @@ class PersonalLogins {
 	 *
 	 * @return array{url: string, code: string}
 	 */
-	private static function found(string $dir, array $def): array {
-		$text = self::output($dir);
-		preg_match_all((string)$def['url'], $text, $urls);
+	private static function found(string $text, array $def): array {
+		$url = '';
+		preg_match_all((string)$def['url'], $text, $urls, PREG_OFFSET_CAPTURE);
+		foreach ($urls[0] as [$match, $offset]) {
+			// Only a whole one: a URL that runs to the end of what was read may still be coming.
+			if ($offset + strlen($match) < strlen($text)) {
+				$url = $match;
+			}
+		}
 		$code = '';
 		if (($def['code'] ?? null) !== null && preg_match_all((string)$def['code'], $text, $codes) > 0) {
 			$code = (string)end($codes[1]);
 		}
-		return ['url' => end($urls[0]) ?: '', 'code' => $code];
+		return ['url' => $url, 'code' => $code];
 	}
 
-	/** Whether the CLI asks for the code to be pasted (always, for a CLI that takes none). */
-	private static function asks(string $dir, array $def): bool {
+	/** Whether the CLI asks for the code to be pasted in this text (always, for a CLI that takes none). */
+	private static function asks(string $text, array $def): bool {
 		$prompt = $def['prompt'] ?? null;
-		return !is_string($prompt) || preg_match($prompt, self::output($dir)) === 1;
+		return !is_string($prompt) || preg_match($prompt, $text) === 1;
+	}
+
+	/** What the CLI printed, as it printed it (at most what the runner keeps). */
+	private static function raw(string $dir): string {
+		return is_link($dir . '/output.log') ? '' : (string)@file_get_contents($dir . '/output.log', false, null, 0, 262144);
 	}
 
 	/** The account the CLI named on signing in, or ''. */
@@ -328,8 +341,7 @@ class PersonalLogins {
 
 	/** What the CLI printed, as plain text (TerminalText). */
 	public static function output(string $dir): string {
-		$raw = is_link($dir . '/output.log') ? '' : (string)@file_get_contents($dir . '/output.log', false, null, 0, 262144);
-		return TerminalText::plain($raw);
+		return TerminalText::plain(self::raw($dir));
 	}
 
 	/** The CLI's binary from the engine's settings (a name looked up in its PATH), or '' when there is none to run. */

@@ -43,6 +43,7 @@ file_put_contents($home . '/.gemini/antigravity-cli/state.db', 'state');
 
 $url = 'https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=fake.apps&code_challenge=abc&code_challenge_method=S256'
 	. '&prompt=consent&redirect_uri=https%3A%2F%2Fexample.invalid%2Fcallback&response_type=code&scope=openid%20email&state=' . getmypid();
+$log(['url' => $url]);
 $bar = str_repeat("\u{2500}", 40);
 echo "\e]11;?\x07\e[>c\e[>q\e[c\e[?2026\$p\e[?2027\$p\e]7501;?\x07\e]11;?\x07\e[>4m\e[?1049h\e[?25l\e[?5W\e[?2004h\e[>4;2m\e[>5u\e[?u\e[H\e[2J";
 echo "\e[6G\u{2584}\u{2580}\u{2580}\u{2584}\n\e[5G\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\r\n\r\n";

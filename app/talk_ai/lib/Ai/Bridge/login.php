@@ -129,9 +129,9 @@ while (true) {
 		$chunk = substr($chunk, 0, OUTPUT - $written);
 		@file_put_contents($dir . '/output.log', $chunk, FILE_APPEND);
 		$written += strlen($chunk);
-		$raw .= $chunk;
 		// A menu on the way (agy's "Select login method"): its choice, once, when it shows.
-		$screen = TerminalText::plain($raw);
+		$raw .= $answers !== [] ? $chunk : '';
+		$screen = $answers !== [] ? TerminalText::plain($raw) : '';
 		foreach ($answers as $i => $answer) {
 			if (@preg_match($answer['screen'], $screen) === 1) {
 				@fwrite($pipes[0], $answer['keys']);

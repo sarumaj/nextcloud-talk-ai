@@ -238,7 +238,8 @@ class PersonalLoginsTest extends TestCase {
 
 		$lines = array_map(fn (string $l) => json_decode($l, true), file($person . '/fake-login.log') ?: []);
 		$this->assertContains(['menu' => 'Google OAuth'], $lines, 'the runner chose Google OAuth in the menu, once');
-		$this->assertCount(2, $lines);
+		$this->assertCount(3, $lines);
+		$this->assertSame($lines[1]['url'], $waiting['url'], 'the URL exactly as the CLI made it');
 		$log = $lines[0];
 		$this->assertTrue($log['tty'], 'the CLI had a terminal');
 		$this->assertSame($person . '/antigravity-cli', $log['cwd']);
