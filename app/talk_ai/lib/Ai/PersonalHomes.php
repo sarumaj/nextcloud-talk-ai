@@ -7,6 +7,9 @@ declare(strict_types=1);
 namespace OCA\TalkAi\Ai;
 
 use OCA\TalkAi\Ai\Engine\AntigravityCli;
+use OCA\TalkAi\Ai\Engine\ClaudeCli;
+use OCA\TalkAi\Ai\Engine\CodexCli;
+use OCA\TalkAi\Ai\Engine\VibeCli;
 use OCP\IAppConfig;
 use OCP\IConfig;
 
@@ -35,41 +38,109 @@ use OCP\IConfig;
  */
 class PersonalHomes implements PersonalCredentials {
 	/**
-	 * The engines with personal sign-ins, and how each CLI signs in: the arguments after its
-	 * binary (login), whether it needs a terminal (pty) and a code pasted back (input), where its
-	 * sign-in is in its home (signIn), the URL to open (url, its host fixed: nothing else the CLI
-	 * prints is shown as a link), a device code to enter there (code), what it shows when it
-	 * waits for the code to be pasted (prompt; null: no code to paste), the account it names
-	 * (account), the keys the runner presses once when a screen shows (answers: a menu's choice)
-	 * and its environment besides HOME, PATH and LANG (env). The patterns match the screen as
-	 * plain text (PersonalLogins::plain()), escape sequences taken out.
+	 * The engines with personal sign-ins, and how each signs in. kind "cli": the CLI's own sign-in,
+	 * run by PersonalLogins: the arguments after its binary (login), whether it needs a terminal
+	 * (pty) and a code pasted back (input), the directories to make in the home first (dirs), the
+	 * URL to open (url, its host fixed: nothing else the CLI prints is shown as a link), a device
+	 * code to enter there (code), what it shows when it waits for a pasted code (prompt; null: none
+	 * to paste), the account it names (account), the keys the runner presses once when a screen
+	 * shows (answers: a menu's choice), a credential it prints that the runner keeps in a file of
+	 * the home and takes out of what it saves of the screen (capture) and its environment besides
+	 * HOME, PATH and LANG (env). kind "key": the person pastes an API key (key: its pattern, the
+	 * file and the line written). Each: where its sign-in is in its home (signIn). The patterns
+	 * match the screen as plain text (TerminalText), escape sequences taken out. The first screens
+	 * were recorded on 2026-12-25 with each CLI in a throwaway home, nothing signed in.
 	 *
-	 * claude-cli, codex-cli and vibe-cli can follow with an entry each (Codex: `login
-	 * --device-auth`, no terminal, a device code; Vibe: its OAuth device flow).
-	 *
-	 * @var array<string, array{login: list<string>, pty: bool, input: bool, signIn: string, url: string, code: ?string,
-	 *     prompt: ?string, account: ?string, answers: list<array{screen: string, keys: string}>, env: array<string, string>,
-	 *     provider: string}>
+	 * @var array<string, array{kind: string, provider: string, signIn: string, login: list<string>, pty: bool, input: bool,
+	 *     dirs: list<string>, url: string, code: ?string, prompt: ?string, account: ?string,
+	 *     answers: list<array{screen: string, keys: string}>, capture: ?array{pattern: string, redact: string, file: string},
+	 *     key: ?array{pattern: string, file: string, line: string}, env: array<string, string>}>
 	 */
 	public const ENGINES = [
 		'antigravity-cli' => [
-			// `agy` alone, not signed in (recorded 2026-12-25): a menu "Select login method:" with the
-			// cursor on "> 1. Google OAuth" (Enter chooses it), then "Your browser should open
-			// automatically. If not:" with the URL on one line, an OSC 8 link "Click here to
-			// authenticate" and "paste the authorization code below:" over a text field. Before the
-			// sign-in it writes other files into .gemini (config, state, installation id): only the
-			// OAuth token means signed in.
+			// `agy` alone, not signed in: a menu "Select login method:" with the cursor on "> 1. Google
+			// OAuth" (Enter chooses it), then "Your browser should open automatically. If not:" with the
+			// URL on one line, an OSC 8 link "Click here to authenticate" and "paste the authorization
+			// code below:" over a text field. Before the sign-in it writes other files into .gemini
+			// (config, state, installation id): only the OAuth token means signed in.
+			'kind' => 'cli',
+			'provider' => 'Google',
+			'signIn' => AntigravityCli::SIGN_IN,
 			'login' => [],
 			'pty' => true,
 			'input' => true,
-			'signIn' => AntigravityCli::SIGN_IN,
+			'dirs' => [],
 			'url' => '#https://accounts\.google\.com/o/oauth2/[^\s"\'<>\\\\\x1b\x07]+#',
 			'code' => null,
 			'prompt' => '/paste the authorization code/i',
 			'account' => '/signed in (?:as|to) ([^\s"\'<>@]+@[A-Za-z0-9.-]+)/i',
 			'answers' => [['screen' => '/Select login method:\s*>\s*1\.\s*Google OAuth/', 'keys' => "\r"]],
+			'capture' => null,
+			'key' => null,
 			'env' => ['AGY_CLI_DISABLE_AUTO_UPDATE' => 'true', 'TERM' => 'xterm', 'NO_COLOR' => '1'],
-			'provider' => 'Google',
+		],
+		'claude-cli' => [
+			// `claude setup-token`: "Browser didn't open? Use the URL below to sign in" with the URL
+			// (claude.com/cai/oauth/authorize?…, one line on a wide terminal), "Paste code here if
+			// prompted" over a text field; after a good code it prints a token valid for a year, which
+			// is kept as .claude-oauth-token in the home and given to Claude Code as
+			// CLAUDE_CODE_OAUTH_TOKEN (Engine\ClaudeCli), as a shared token is.
+			'kind' => 'cli',
+			'provider' => 'Claude',
+			'signIn' => ClaudeCli::TOKEN_FILE,
+			'login' => ['setup-token'],
+			'pty' => true,
+			'input' => true,
+			'dirs' => [],
+			'url' => '#https://claude\.(?:com|ai)/[^\s"\'<>\\\\\x1b\x07]*oauth/authorize[^\s"\'<>\\\\\x1b\x07]+#',
+			'code' => null,
+			'prompt' => '/Paste code here/i',
+			'account' => null,
+			'answers' => [],
+			'capture' => ['pattern' => '/(sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,})/', 'redact' => '/sk-ant-[A-Za-z0-9_-]*/', 'file' => ClaudeCli::TOKEN_FILE],
+			'key' => null,
+			'env' => ['DISABLE_AUTOUPDATER' => '1', 'TERM' => 'xterm', 'NO_COLOR' => '1'],
+		],
+		'codex-cli' => [
+			// `codex login --device-auth`: "1. Open this link in your browser and sign in to your
+			// account https://auth.openai.com/codex/device", "2. Enter this one-time code (expires in
+			// 15 minutes) XXXX-XXXX"; nothing to paste back, it ends signed in (.codex/auth.json) or
+			// at the code's expiry. Its CODEX_HOME (.codex in the home) must exist beforehand.
+			'kind' => 'cli',
+			'provider' => 'ChatGPT',
+			'signIn' => CodexCli::SIGN_IN,
+			'login' => ['login', '--device-auth'],
+			'pty' => true,
+			'input' => false,
+			'dirs' => ['.codex'],
+			'url' => '#https://auth\.openai\.com/codex/device\b[^\s"\'<>\\\\\x1b\x07]*#',
+			'code' => '/one-time code.{0,80}?\s([A-Z0-9]{4,}-[A-Z0-9]{4,})\b/s',
+			'prompt' => null,
+			'account' => null,
+			'answers' => [],
+			'capture' => null,
+			'key' => null,
+			'env' => ['TERM' => 'xterm', 'NO_COLOR' => '1'],
+		],
+		'vibe-cli' => [
+			// Vibe has no sign-in without its interactive wizard (`vibe --help`: only --setup for an API
+			// key, interactive too), whose screens after the theme are not known: the person pastes a
+			// Mistral API key instead, kept as .vibe/.env, which Engine\VibeCli reads.
+			'kind' => 'key',
+			'provider' => 'Mistral',
+			'signIn' => VibeCli::SIGN_IN_ENV,
+			'login' => [],
+			'pty' => false,
+			'input' => false,
+			'dirs' => [],
+			'url' => '#^$#',
+			'code' => null,
+			'prompt' => null,
+			'account' => null,
+			'answers' => [],
+			'capture' => null,
+			'key' => ['pattern' => '/^[A-Za-z0-9]{20,128}$/', 'file' => VibeCli::SIGN_IN_ENV, 'line' => "MISTRAL_API_KEY=%s\n"],
+			'env' => [],
 		],
 	];
 
@@ -162,7 +233,32 @@ class PersonalHomes implements PersonalCredentials {
 		$home = $this->home($userId, $engine);
 		$this->preparePerson($userId);
 		self::directory($home, false);
+		// What the CLI needs there before it starts (Codex: its CODEX_HOME).
+		foreach (self::ENGINES[$engine]['dirs'] as $dir) {
+			self::directory($home . '/' . $dir, false);
+		}
 		return $home;
+	}
+
+	/**
+	 * Keeps an API key the person pasted as the engine's sign-in (kind "key"): the file written
+	 * 0600 in their home, replacing one there.
+	 *
+	 * @throws \DomainException bad-key, not-a-key-engine
+	 */
+	public function saveKey(string $userId, string $engine, #[\SensitiveParameter] string $key): void {
+		$def = self::ENGINES[$engine]['key'] ?? null;
+		if ($def === null) {
+			throw new \DomainException('not-a-key-engine');
+		}
+		$key = trim($key);
+		if (preg_match($def['pattern'], $key) !== 1) {
+			throw new \DomainException('bad-key');
+		}
+		$home = $this->prepare($userId, $engine);
+		self::directory(dirname($home . '/' . $def['file']), false);
+		self::writeFile($home . '/' . $def['file'], sprintf($def['line'], $key));
+		$this->record($userId, $engine, '');
 	}
 
 	/** The person's directory, made where missing (as prepare()); its path. */
@@ -314,11 +410,11 @@ class PersonalHomes implements PersonalCredentials {
 	}
 
 	/** Writes a file 0600 by renaming a temporary one over it (never through a link). */
-	private static function writeFile(string $path, string $content): void {
-		$tmp = $path . '.' . bin2hex(random_bytes(4));
+	private static function writeFile(string $path, #[\SensitiveParameter] string $content): void {
+		$tmp = $path . '.' . bin2hex(random_bytes(8));
 		$old = umask(0077);
 		try {
-			if (@file_put_contents($tmp, $content) === false || !@rename($tmp, $path)) {
+			if (@file_put_contents($tmp, $content) !== strlen($content) || !@rename($tmp, $path)) {
 				@unlink($tmp);
 				throw new \RuntimeException('cannot write ' . basename($path));
 			}

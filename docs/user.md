@@ -71,11 +71,12 @@ lists what it can do here.
   question and its answer goes too.
 - **Your preferences**: "remember that I cite in APA"; "forget my preferences".
 - **Your data**: "delete my data" (everything, or the delivered documents).
-- **Your own subscription** (where the administrator offers it): under **Personal settings →
-  AI in Talk**, *Sign in with your Google account* starts Gemini's own sign-in on the server.
-  Open the link it shows, sign in with the account of your subscription, paste the code the page
-  gives you back into the field and send it; the page then says "Signed in as …". From then on
-  the bot answers your questions with your subscription, and so do API keys bound to you; nobody
+- **Your own subscription** (where the administrator offers it): under **Personal settings → AI
+  in Talk**, each AI has its own *Sign in*. Open the link it shows and sign in with the account
+  of your subscription; for Gemini and Claude paste the code the page gives you back into the
+  field and send it, for ChatGPT enter the code shown here on that page; the page then says
+  "Signed in". For Mistral, paste an API key from your Mistral account instead. From then on the
+  bot answers your questions with your subscription, and so do API keys bound to you; nobody
   else's questions use it. *Sign out* removes your sign-in from the server. Without one, the bot
   answers you as the administrator set it up, or asks you to sign in first.
 
@@ -130,12 +131,14 @@ ihm antwortest. `@Claude hilfe` zeigt, was er hier kann.
 - **Vorlieben**: „merk dir, dass ich in APA zitiere“; „vergiss meine Vorlieben“.
 - **Deine Daten**: „lösche meine Daten“ (alles, oder die gelieferten Dokumente).
 - **Dein eigenes Abo** (wo die Administration es anbietet): Unter **Persönliche Einstellungen →
-  KI in Talk** startet *Mit deinem Google-Konto anmelden* die Anmeldung von Gemini auf dem Server.
-  Öffne den angezeigten Link, melde dich mit dem Konto deines Abos an, füge den Code, den die
-  Seite dir zeigt, ins Feld ein und sende ihn; dann steht dort „Angemeldet als …“. Ab dann
-  beantwortet der Bot deine Fragen mit deinem Abo, ebenso an dich gebundene API-Schlüssel; Fragen
-  anderer nutzen es nie. *Abmelden* entfernt deine Anmeldung vom Server. Ohne sie antwortet der
-  Bot dir so, wie die Administration ihn eingerichtet hat, oder bittet dich, dich erst anzumelden.
+  KI in Talk** hat jede KI ihr eigenes *Anmelden*. Öffne den angezeigten Link und melde dich mit
+  dem Konto deines Abos an; bei Gemini und Claude füge den Code, den die Seite dir zeigt, ins
+  Feld ein und sende ihn, bei ChatGPT gib den hier gezeigten Code auf jener Seite ein; dann
+  steht dort „Angemeldet“. Für Mistral füge stattdessen einen API-Schlüssel aus deinem
+  Mistral-Konto ein. Ab dann beantwortet der Bot deine Fragen mit deinem Abo, ebenso an dich
+  gebundene API-Schlüssel; Fragen anderer nutzen es nie. *Abmelden* entfernt deine Anmeldung vom
+  Server. Ohne sie antwortet der Bot dir so, wie die Administration ihn eingerichtet hat, oder
+  bittet dich, dich erst anzumelden.
 
 ## Polski
 
@@ -184,9 +187,10 @@ co tu potrafi.
 - **Preferencje**: „zapamiętaj, że cytuję w APA”; „zapomnij moje preferencje”.
 - **Twoje dane**: „usuń moje dane” (wszystko albo dostarczone dokumenty).
 - **Twoja własna subskrypcja** (jeśli administrator ją udostępnia): w **Ustawieniach osobistych
-  → AI w Talk** przycisk *Zaloguj się kontem Google* uruchamia logowanie Gemini na serwerze.
-  Otwórz pokazany link, zaloguj się kontem swojej subskrypcji, wklej kod ze strony do pola i
-  wyślij go; strona pokaże wtedy „Zalogowano jako …”. Od tej chwili bot odpowiada na twoje
-  pytania z twojej subskrypcji, podobnie klucze API przypisane do ciebie; pytania innych osób
-  nigdy z niej nie korzystają. *Wyloguj* usuwa logowanie z serwera. Bez niego bot odpowiada
-  tak, jak skonfigurował go administrator, albo prosi, by najpierw się zalogować.
+  → AI w Talk** każda AI ma własne *Zaloguj się*. Otwórz pokazany link i zaloguj się kontem
+  swojej subskrypcji; dla Gemini i Claude wklej kod ze strony do pola i wyślij go, dla ChatGPT
+  wpisz pokazany tu kod na tamtej stronie; strona pokaże wtedy „Zalogowano”. Dla Mistrala wklej
+  zamiast tego klucz API ze swojego konta Mistral. Od tej chwili bot odpowiada na twoje pytania
+  z twojej subskrypcji, podobnie klucze API przypisane do ciebie; pytania innych osób nigdy z
+  niej nie korzystają. *Wyloguj* usuwa logowanie z serwera. Bez niego bot odpowiada tak, jak
+  skonfigurował go administrator, albo prosi, by najpierw się zalogować.

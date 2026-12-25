@@ -39,6 +39,7 @@ return [
 		['name' => 'personal#index', 'url' => '/personal/logins', 'verb' => 'GET'],
 		['name' => 'personal#start', 'url' => '/personal/logins/{engine}', 'verb' => 'POST'],
 		['name' => 'personal#submit', 'url' => '/personal/logins/{engine}/code', 'verb' => 'PUT'],
+		['name' => 'personal#saveKey', 'url' => '/personal/logins/{engine}/key', 'verb' => 'PUT'],
 		['name' => 'personal#cancel', 'url' => '/personal/logins/{engine}/cancel', 'verb' => 'POST'],
 		['name' => 'personal#signOut', 'url' => '/personal/logins/{engine}', 'verb' => 'DELETE'],
 		// The engines' state for Prometheus, with the bearer token of metrics_token.

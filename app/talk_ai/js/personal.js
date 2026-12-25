@@ -16,6 +16,9 @@
 	}
 	const LABELS = {
 		'antigravity-cli': t('Gemini with your Google account (Antigravity)'),
+		'claude-cli': t('Claude with your Claude subscription (Claude Code)'),
+		'codex-cli': t('ChatGPT with your ChatGPT subscription (Codex)'),
+		'vibe-cli': t('Mistral with your own API key (Mistral Vibe)'),
 	}
 	const ERRORS = {
 		busy: t('Another sign-in of yours is running: finish or cancel it first.'),
@@ -23,6 +26,7 @@
 		'bad-code': t('That is no code: paste it as the page shows it, without spaces.'),
 		'not-waiting': t('The sign-in is not waiting for a code any more; start again.'),
 		'not-offered': t('Your administrator does not offer this sign-in.'),
+		'bad-key': t('That is no API key: paste it as Mistral shows it, without spaces.'),
 	}
 	const REASONS = {
 		expired: t('The sign-in took too long and was ended.'),
@@ -70,7 +74,11 @@
 		const cancel = button(t('Cancel'), () => act(engine, 'POST', '/personal/logins/' + engine + '/cancel'))
 		switch (status.state) {
 		case 'signed-in':
-			say(status.account ? t('Signed in as {account}.', { account: status.account }) : t('Signed in.'))
+			if (status.kind === 'key') {
+				say(t('Your API key is saved.'))
+			} else {
+				say(status.account ? t('Signed in as {account}.', { account: status.account }) : t('Signed in.'))
+			}
 			say(t('Since {since}; last used {used}.', { since: when(status.since), used: when(status.used) }))
 			container.append(el('p', {}, button(t('Sign out'), () => {
 				if (window.confirm(t('Sign out? Your sign-in is removed from this server.'))) {
@@ -106,6 +114,9 @@
 				})
 				container.append(el('p', {}, el('label', { htmlFor: id }, t('2. Paste the code the page shows you (or the address of the page you land on):')), el('br'), input, ' ', submit))
 			}
+			if (!status.input) {
+				say(t('Once you have signed in there, this page notices by itself.'))
+			}
 			if (status.state === 'checking') {
 				say(t('Checking the code …'))
 			}
@@ -116,6 +127,18 @@
 			break
 		}
 		default:
+			if (status.kind === 'key') {
+				const id = 'talk-ai-code-' + engine
+				const input = el('input', { id, type: 'password', autocomplete: 'off', spellcheck: false })
+				const save = button(t('Save the key'), () => {
+					if (input.value.trim()) {
+						act(engine, 'PUT', '/personal/logins/' + engine + '/key', { key: input.value.trim() })
+					}
+				}, true)
+				say(t('Not signed in: the bot answers you as your administrator set it up.'))
+				container.append(el('p', {}, el('label', { htmlFor: id }, t('Your {provider} API key (from your account\'s console):', { provider: status.provider })), el('br'), input, ' ', save))
+				break
+			}
 			if (status.state === 'failed') {
 				say(el('span', { className: 'talk-ai-error' }, REASONS[status.reason] || t('The sign-in did not work.')))
 			} else {

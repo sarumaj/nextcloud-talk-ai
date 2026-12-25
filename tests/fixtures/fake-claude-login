@@ -1,0 +1,49 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * Claude Code's `claude setup-token` as the tests need it (PersonalLoginsTest), with the screens
+ * the real one shows (recorded 2026-12-25, v2.1.329): a welcome banner, "This will guide you
+ * through long-lived (1-year) auth token setup", "Browser didn't open? Use the URL below to sign
+ * in (c to copy)" with the URL, and "Paste code here if prompted" over a boxed text field. The
+ * code "good-code" prints the token (as the real one does after a good code) and ends; another
+ * code is refused and asked for again. It logs its arguments and its environment's names to
+ * $HOME/../fake-login.log, and the token it printed (in bold, an escape sequence right before
+ * it, as a terminal program may) under "token".
+ */
+
+$home = (string)getenv('HOME');
+$log = fn (array $entry) => file_put_contents(dirname($home) . '/fake-login.log', json_encode($entry) . "\n", FILE_APPEND);
+$log(['env' => array_keys(getenv()), 'tty' => posix_isatty(STDIN), 'argv' => array_slice($_SERVER['argv'], 1)]);
+if (array_slice($_SERVER['argv'], 1) !== ['setup-token']) {
+	fwrite(STDERR, "not setup-token\n");
+	exit(2);
+}
+$url = 'https://claude.com/cai/oauth/authorize?code=true&client_id=fake-client&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback'
+	. '&scope=user%3Ainference&code_challenge=abc&code_challenge_method=S256&state=' . getmypid();
+$log(['url' => $url]);
+echo "\e[?25l\e[38;5;174m\u{2733} Welcome to Claude Code\e[39m\r\n\r\n";
+echo " This will guide you through long-lived (1-year) auth token setup for your Claude account. Claude subscription required.\r\n\r\n";
+echo " Browser didn't open? Use the URL below to sign in \e[2m(c to copy)\e[22m\r\n\r\n";
+echo " \e[4m" . $url . "\e[24m\r\n\r\n";
+echo " \u{256d}" . str_repeat("\u{2500}", 60) . "\u{256e}\r\n \u{2502} Paste code here if prompted > " . str_repeat(' ', 28) . "\u{2502}\r\n \u{2570}" . str_repeat("\u{2500}", 60) . "\u{256f}\r\n";
+while (true) {
+	$line = fgets(STDIN);
+	if ($line === false) {
+		exit(1);
+	}
+	$line = trim($line);
+	if ($line === 'good-code' || str_contains($line, 'good-code')) {
+		break;
+	}
+	echo "\r\n OAuth error: Invalid code. Please make sure the full code was copied\r\n Paste code here if prompted > ";
+}
+$token = 'sk-ant-oat01-' . substr(str_repeat(hash('sha256', (string)getmypid()), 3), 0, 95) . 'AA';
+$log(['token' => $token]);
+echo "\r\n \e[32m\u{2713} Long-lived authentication token created successfully!\e[39m\r\n\r\n Your OAuth token (valid for 1 year):\r\n\r\n \e[1m" . $token . "\e[22m\r\n\r\n";
+echo " Store this token securely. You won't be able to see it again.\r\n\r\n Use this token by setting: export CLAUDE_CODE_OAUTH_TOKEN=<token>\r\n";
+exit(0);

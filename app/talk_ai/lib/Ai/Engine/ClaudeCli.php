@@ -35,10 +35,16 @@ use OCA\TalkAi\Ai\Waiting;
  * model ('' for the CLI's default), timeout (seconds of waiting for the model per
  * turn, 600), php (the PHP command line for the bridge), maxBudgetUsd (per process),
  * path (PATH for the CLI), flags {mcp, search, streaming} (default on).
+ *
+ * A long-lived token (`claude setup-token`, a year) in the home's TOKEN_FILE is given to the
+ * CLI as CLAUDE_CODE_OAUTH_TOKEN, in place of a /login's credentials: a person's own sign-in
+ * (PersonalHomes) is one, and HomeLab's shared one is kept the same way.
  */
 final class ClaudeCli implements CliEngine {
 	private const REQUIRED = ['--print', '--input-format', '--output-format', '--verbose', '--no-session-persistence', '--tools', '--system-prompt'];
 	private const PREFIX = 'mcp__talkai__';
+	/** A setup-token's token in the home: given to the CLI as CLAUDE_CODE_OAUTH_TOKEN. */
+	public const TOKEN_FILE = '.claude-oauth-token';
 	/** Images with one message: the Messages API's limit for many images. */
 	private const MAX_IMAGES = 20;
 
@@ -351,8 +357,10 @@ final class ClaudeCli implements CliEngine {
 		return (bool)($this->settings['flags']['streaming'] ?? true) && $this->has('--include-partial-messages');
 	}
 
-	private function env(): array {
-		return [
+	/** @param bool $token with the setup-token's token (not for --help, which needs none) */
+	private function env(bool $token = true): array {
+		$token = $token ? $this->token() : '';
+		return ($token !== '' ? ['CLAUDE_CODE_OAUTH_TOKEN' => $token] : []) + [
 			'HOME' => (string)$this->settings['home'],
 			'PATH' => (string)($this->settings['path'] ?? '/usr/local/bin:/usr/bin:/bin'),
 			'LANG' => 'C.UTF-8',
@@ -362,6 +370,13 @@ final class ClaudeCli implements CliEngine {
 			// Even without saved sessions it made a memory folder in its home for every run (2026-10-06).
 			'CLAUDE_CODE_DISABLE_AUTO_MEMORY' => '1',
 		];
+	}
+
+	/** The setup-token's token in the home, or ''. */
+	private function token(): string {
+		$file = (string)($this->settings['home'] ?? '') . '/' . self::TOKEN_FILE;
+		$token = is_file($file) && !is_link($file) ? trim((string)@file_get_contents($file, false, null, 0, 4096)) : '';
+		return preg_match('/^[A-Za-z0-9_-]{20,1024}$/', $token) === 1 ? $token : '';
 	}
 
 	private function php(): string {
@@ -397,6 +412,6 @@ final class ClaudeCli implements CliEngine {
 	/** `claude --help` of the installed version. */
 	private function helpText(): string {
 		$binary = $this->binary();
-		return $this->help ??= $binary === '' ? '' : CliProcess::help($binary, $this->env(), (string)($this->settings['home'] ?? ''));
+		return $this->help ??= $binary === '' ? '' : CliProcess::help($binary, $this->env(false), (string)($this->settings['home'] ?? ''));
 	}
 }
