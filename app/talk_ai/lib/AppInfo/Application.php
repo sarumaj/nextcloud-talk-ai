@@ -6,12 +6,15 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\AppInfo;
 
+use OCA\TalkAi\Ai\Engines;
 use OCA\TalkAi\Ai\Hub;
+use OCA\TalkAi\Ai\PersonalHomes;
 use OCA\TalkAi\Ai\Provider;
 use OCA\TalkAi\Listener\BotEnabledListener;
 use OCA\TalkAi\Listener\BotInvokeListener;
 use OCA\TalkAi\Listener\CallListener;
 use OCA\TalkAi\Listener\QuietFolderShareListener;
+use OCA\TalkAi\Listener\UserDeletedListener;
 use OCA\TalkAi\Service\Calls;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -19,6 +22,7 @@ use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\IAppConfig;
 use OCP\Share\Events\ShareCreatedEvent;
+use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'talk_ai';
@@ -42,6 +46,8 @@ class Application extends App implements IBootstrap {
 		// Before Talk's own listeners (priority 0): no "shared a folder" for the folder share a sent file needs.
 		$context->registerEventListener(ShareCreatedEvent::class, QuietFolderShareListener::class, 100);
 		$context->registerEventListener('OCA\Talk\Events\BeforeDuplicateShareSentEvent', QuietFolderShareListener::class, 100);
+		// A deleted user's own sign-ins to engines go with them (PersonalHomes).
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		// The app's AI for Nextcloud's own features (Assistant, Mail, Talk's summaries): off unless the
 		// administrator turns it on, and never while the app itself asks through TaskProcessing (a loop).
 		$config = \OCP\Server::get(IAppConfig::class);
@@ -54,6 +60,10 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function boot(IBootContext $context): void {
+		// People's own sign-ins to engines (their personal settings) answer them where they have one.
+		$context->injectFn(function (PersonalHomes $homes): void {
+			Engines::personalCredentials($homes);
+		});
 		// The one scenario other clients may ask through the OCS API: an assistant without the bot's tools.
 		$context->injectFn(function (Hub $hub): void {
 			$hub->registerScenario('assistant', [

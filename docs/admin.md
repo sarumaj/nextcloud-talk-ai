@@ -171,6 +171,78 @@ again by the bot that answered it. Scenario overrides (engine, model) apply to t
 further bot keeps its engine and takes only a scenario's extra instruction.
 `occ talk_ai:check` lists each bot.
 
+### People's own sign-ins
+
+A subscription is one person's. Instead of one shared sign-in, each person can sign in to a CLI
+engine with their own account, self-service, under **Personal settings → AI in Talk**: their
+questions in Talk (and in the app's other ways in, such as the OCS API and Nextcloud's
+Assistant) and API keys bound to them then run on their own login, which nobody else's
+questions use. The first engine is `antigravity-cli` (Gemini with a Google account); the same
+mechanism takes `claude-cli`, `codex-cli` and `vibe-cli` once their sign-in is described
+(`Ai\PersonalHomes::ENGINES`).
+
+```bash
+occ config:app:set talk_ai personal_login_antigravity-cli --value yes          # offer it
+occ config:app:set talk_ai personal_fallback_antigravity-cli --value no        # Talk: sign in first
+occ config:app:set talk_ai personal_fallback_api_antigravity-cli --value yes   # keys: shared login
+occ config:app:set talk_ai personal_homes --value /var/lib/talk-ai/people     # where (optional)
+occ talk_ai:personal-login                       # who is signed in, as whom, since, last used
+occ talk_ai:personal-login remove anna --engine=antigravity-cli
+occ talk_ai:personal-login remove anna           # all of anna's
+```
+
+| App config                       | Default | Meaning                                                            |
+| -------------------------------- | ------- | ------------------------------------------------------------------ |
+| `personal_login_<engine>`        | `no`    | people may sign in to the engine with their own account            |
+| `personal_fallback_<engine>`     | `yes`   | Talk: someone without a sign-in of their own gets the shared login |
+| `personal_fallback_api_<engine>` | `no`    | the same for an API key bound to a person                          |
+| `personal_homes`                 | –       | the directory of the homes (absolute); default below               |
+
+Without `personal_fallback_*`, a person without a sign-in of their own gets "sign in first"
+(the bot says where; a fallback chain goes on to its next engine). An engine where personal
+sign-ins are not offered answers everyone with its shared sign-in, as before. The policy is
+about people with an account: guests, federated people and Nextcloud's own tasks (no person)
+always get the shared sign-in, so with a personal subscription as the shared one, keep such
+bots out of conversations with guests. Turning `personal_login_<engine>` off again stops new
+sign-ins and their use; people can still sign out of what is left.
+
+**Homes:** a directory per person and engine, `<root>/<hash of the user id>/<engine>`, used as
+the CLI's `HOME` instead of the shared one. `<root>` is `personal_homes`, else
+`<datadirectory>/appdata_<instanceid>/talk_ai/personal-homes` (in Nextcloud's data directory,
+which the web server does not serve). Every directory is 0700 and the web server user's; a
+symbolic link where one of them should be is refused. Next to each home are a record of the
+account the CLI named, since when and when it was last used (never a credential), and while a
+sign-in runs its working files (`login/`), outside the home. A sandbox around the CLI must give
+each run that one home: see below. The person's homes go when their user is deleted, when they
+sign out, or with `occ talk_ai:personal-login remove`; the hourly clean-up removes what an
+abandoned sign-in left. A sign-out that could not remove everything says so (an error, not
+"done"). A deleted user's API keys are revoked too, so that a new user with the same id gets
+none of them.
+
+**Signing in:** *Sign in with your Google account* starts the CLI's own sign-in in the person's
+home, apart from the web request (`lib/Ai/Bridge/login.php`, with PHP's command line, in a
+terminal of its own): `agy` first offers a menu of login methods, where the runner chooses
+*Google OAuth*; then it prints a URL on `accounts.google.com` and asks for the authorization
+code. The page shows the URL; the person signs in there and pastes the code back, which goes to
+the CLI; once its sign-in file is
+in the home the page says "Signed in as …" (the account where the CLI names it). Only that URL,
+a device code and the account are taken from what the CLI prints. One sign-in per person at a
+time, ten minutes at most; starts (10) and codes (30) per ten minutes and person are limited.
+Only the person themselves starts, sees and ends their sign-in (the requests carry no user id);
+administrators see who is signed in, not the credentials, and remove one with occ. A personal
+sign-in's errors stay out of the engine's monitoring, which is about the shared sign-in.
+
+**Sandbox (Landlock):** every home belongs to the web server user, so only a sandbox around the
+CLI keeps one person's run from another's files. A wrapper that fixes the CLI's home (as
+HomeLab's `ai-cli-sandbox`) must accept a `HOME` of the form `<root>/<32 hex digits>/<engine>`
+(its real path, no link on the way, directly under the root) and give the run that directory
+alone, read and write: no other person's home, not the shared one, not `<root>` itself or the
+`login/` directory beside the home. Any other `HOME` than the shared one must be refused, never
+quietly replaced by the shared home (the person would then use the shared subscription). The
+sign-in, the questions, the model list and the clean-up all run through the same wrapper. The
+shared home must not contain `<root>`. Without such a wrapper the CLI runs as the web server user,
+which can read every home.
+
 ### Migrating from AI-Hub
 
 Until 0.11 the app answered through the app AI-Hub; from 0.12 it connects itself and AI-Hub is
@@ -666,11 +738,11 @@ the questions in the use per day and engine.
 answering other apps through this API may conflict with the provider's terms; metered API-key
 engines do not. Give each key only the models it should use.
 
-**For a person (planned):** `--user=<uid>` binds a key to a Nextcloud user; it is recorded and
-the requests run for that person (`Engines::person()`). A per-person sign-in (each person's own
-CLI home, signed in by them in their personal settings) is planned: the seam is
-`Ai\PersonalCredentials`, whose settings replace an engine's shared ones for that person. Until
-then every key uses the engines' shared sign-ins.
+**For a person:** `--user=<uid>` binds a key to a Nextcloud user; it is recorded and the
+requests run for that person. Where they signed in to an engine with their own account
+([People's own sign-ins](#peoples-own-sign-ins)), the key's requests to that engine use it;
+without one, a bound key gets 503 `personal_sign_in_required` unless
+`personal_fallback_api_<engine>` lets the shared sign-in answer.
 
 ### openGym
 

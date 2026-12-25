@@ -129,6 +129,9 @@ class OpenAiApi {
 		$schema = self::schema($body['response_format'] ?? null);
 		$status = $this->withModel($model, $user, fn (Engine $engine) => $engine->status())
 			->capped((int)$this->engines->setting('ai_max_images', '0'));
+		if (!$status->ready && $status->reason === Errors::SIGN_IN_FIRST) {
+			throw self::engineError(Errors::SIGN_IN_FIRST);
+		}
 		if (!$status->ready) {
 			// The error word only: a provider's own message stays on the server.
 			$reason = $status->reason === '' || str_starts_with($status->reason, 'provider:') ? Errors::NOT_READY : $status->reason;
@@ -273,6 +276,8 @@ class OpenAiApi {
 			$error === Errors::RATE_LIMITED => new ApiError(429, 'The engine\'s provider is rate-limited; try again later.', 'rate_limit_error', 'engine_rate_limited', 60),
 			$error === Errors::BUSY => new ApiError(503, 'The engine is busy; try again shortly.', 'server_error', 'engine_busy', 30),
 			$error === Errors::TIMEOUT => new ApiError(504, 'The engine took too long.', 'server_error', 'engine_timeout'),
+			$error === Errors::SIGN_IN_FIRST => new ApiError(503, 'The key\'s person has not signed in to this engine with their own account '
+				. '(Nextcloud: Personal settings → AI in Talk).', 'server_error', 'personal_sign_in_required'),
 			in_array($error, [Errors::NOT_READY, Errors::NO_KEY, Errors::NO_CLI, Errors::NO_MODEL], true)
 				=> new ApiError(503, 'The engine is not ready (' . $error . ').', 'server_error', 'engine_unavailable', 60),
 			$error === Errors::BAD_ANSWER => new ApiError(502, 'The model\'s answer did not fit the JSON schema, also when asked again.', 'server_error', 'invalid_model_output'),
@@ -441,7 +446,8 @@ class OpenAiApi {
 	 */
 	private function withModel(string $model, string $user, callable $work): mixed {
 		$previous = Bots::current();
-		Engines::person($user !== '' ? $user : null);
+		$person = Engines::currentPerson();
+		Engines::person($user !== '' ? $user : null, true);
 		try {
 			if (str_starts_with($model, 'bot/')) {
 				$this->bots->use(substr($model, 4));
@@ -451,7 +457,7 @@ class OpenAiApi {
 			return $work(str_starts_with($model, 'engine/') ? $this->engines->get(substr($model, 7)) : $this->engines->get());
 		} finally {
 			$this->bots->use($previous);
-			Engines::person(null);
+			Engines::person(...$person);
 		}
 	}
 }

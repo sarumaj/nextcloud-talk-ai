@@ -16,6 +16,15 @@
   and limits edited in place, revoke); the emergency stop (`occ talk_ai:stop all`) makes the API
   answer 503 until the bot is started again.
 
+- **engines:** people's own sign-ins to a CLI engine, first `antigravity-cli`: each person
+  signs in with their own Google account under Personal settings → AI in Talk (the CLI's sign-in
+  run in a home of their own, the URL shown, the code pasted back, then "Signed in as …"), and
+  from then on their questions and the API keys bound to them run on it; *Sign out* removes it.
+  Off unless offered (`personal_login_<engine>`); whether someone without one gets the shared
+  login is set per engine, for Talk (`personal_fallback_<engine>`, yes) and for bound keys
+  (`personal_fallback_api_<engine>`, no). `occ talk_ai:personal-login` lists and removes them; a
+  deleted user's homes go with them, and so do the API keys bound to them.
+
 ### Changed
 
 - **engines:** `claude-cli` gets the system prompt as a file (`--system-prompt-file`) wherever its

@@ -35,11 +35,16 @@ class Engines {
 	/** The person a request runs for, where their own sign-in may answer (PersonalCredentials); null: none. */
 	private static ?string $person = null;
 
+	/** Whether the person's requests come with an API key bound to them (else Talk's and the app's). */
+	private static bool $bound = false;
+
 	private static ?PersonalCredentials $personal = null;
 
 	/** @var array<string, Engine> */
 	private array $built = [];
 	private ?Engine $fixed = null;
+	/** Whether the engine build() made last runs on a person's own sign-in. */
+	private bool $own = false;
 
 	public function __construct(
 		private IAppConfig $appConfig,
@@ -60,14 +65,23 @@ class Engines {
 	}
 
 	/**
-	 * The requests from now on run for this person (an API key bound to a user): an engine with a
-	 * personal sign-in for them (PersonalCredentials) answers with it. null: no person.
+	 * The requests from now on run for this person (a question in Talk, an API key bound to a
+	 * user): an engine with a personal sign-in for them (PersonalCredentials) answers with it;
+	 * without one, the administrator's policy says whether the shared sign-in does. null: no person.
+	 *
+	 * @param bool $bound the requests come with an API key bound to the person
 	 */
-	public static function person(?string $userId): void {
+	public static function person(?string $userId, bool $bound = false): void {
 		self::$person = $userId !== '' ? $userId : null;
+		self::$bound = $bound;
 	}
 
-	/** Where personal sign-ins come from (none yet: the seam for per-person CLI homes). */
+	/** @return array{0: ?string, 1: bool} the person requests run for now and whether by a bound key (to restore it) */
+	public static function currentPerson(): array {
+		return [self::$person, self::$bound];
+	}
+
+	/** Where personal sign-ins come from (PersonalHomes, set at the app's boot). */
 	public static function personalCredentials(?PersonalCredentials $personal): void {
 		self::$personal = $personal;
 	}
@@ -154,9 +168,21 @@ class Engines {
 	}
 
 	private function one(string $name, ?string $model): Engine {
-		return $this->built[$name . '|' . $model . '|' . (self::$person ?? '')] ??= $this->watch !== null
-			? new Engine\Watched($name, $this->build($name, $model), $this->watch)
-			: $this->build($name, $model);
+		$key = $name . "\n" . (string)$model;
+		if (self::$person === null && isset($this->built[$key])) {
+			return $this->built[$key];
+		}
+		$this->own = false;
+		$engine = $this->build($name, $model);
+		// A person's own sign-in is not the engine's: its state (a sign-in that ran out) stays out of
+		// the engine's monitoring, which is about the shared one.
+		$engine = $this->watch !== null && !$this->own ? new Engine\Watched($name, $engine, $this->watch) : $engine;
+		// For a person the choice is made anew each time (a sign-in made or removed meanwhile, in a
+		// worker that runs for hours); the shared engines are built once.
+		if (self::$person === null) {
+			$this->built[$key] = $engine;
+		}
+		return $engine;
 	}
 
 	private function build(string $name, ?string $model): Engine {
@@ -165,9 +191,14 @@ class Engines {
 		if ($model !== null && $model !== '') {
 			$settings['model'] = $model;
 		}
-		$own = self::$person !== null ? self::$personal?->settings($name, self::$person) : null;
-		if ($own !== null) {
-			$settings = array_replace($settings, $own);
+		if (self::$person !== null && self::$personal !== null) {
+			$own = self::$personal->settings($name, self::$person);
+			if ($own !== null) {
+				$settings = array_replace($settings, $own);
+				$this->own = true;
+			} elseif (!self::$personal->shared($name, self::$person, self::$bound)) {
+				return new Missing(Errors::SIGN_IN_FIRST, $name);
+			}
 		}
 		return match ($name) {
 			'anthropic', 'gemini', 'openai' => $this->overHttp(self::HTTP[$name], $settings),

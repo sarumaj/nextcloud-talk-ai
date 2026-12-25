@@ -431,6 +431,10 @@ class OpenAiApiTest extends TestCase {
 				$this->seen[] = [$engine, $userId];
 				return null;
 			}
+
+			public function shared(string $engine, string $userId, bool $bound): bool {
+				return true;
+			}
 		});
 		$appConfig = $this->memoryConfig();
 		$engines = new Engines($appConfig, new Config($appConfig, $this->createStub(ICrypto::class)));

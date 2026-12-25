@@ -107,6 +107,17 @@ class ApiKeysPageTest extends TestCase {
 		$this->assertSame(404, $this->controller()->revoke($record['id'])->getStatus());
 	}
 
+	public function testADeletedUsersKeysAreRevoked(): void {
+		[$anna] = $this->keys()->create('a', ['*'], 1, 1, 1, 'anna');
+		[$ben] = $this->keys()->create('b', ['*'], 1, 1, 1, 'ben');
+		[$none] = $this->keys()->create('c', ['*'], 1, 1, 1);
+		$this->assertSame(1, $this->keys()->revokeForUser('anna'));
+		$this->assertNull($this->keys()->find($anna));
+		$this->assertNotNull($this->keys()->find($ben));
+		$this->assertNotNull($this->keys()->find($none));
+		$this->assertSame(0, $this->keys()->revokeForUser(''));
+	}
+
 	public function testTheSwitchAndTheEmergencyStopShow(): void {
 		$this->assertFalse($this->controller()->index()->getData()['enabled']);
 		$this->assertTrue($this->controller()->enable(true)->getData()['enabled']);

@@ -143,6 +143,17 @@ class ApiKeys {
 		return true;
 	}
 
+	/** Revokes every key bound to the user (their user is deleted: a new one of the same id gets none); how many. */
+	public function revokeForUser(string $user): int {
+		$revoked = 0;
+		foreach ($this->all() as $record) {
+			if ($user !== '' && $record['user'] === $user && $this->revoke($record['id'])) {
+				$revoked++;
+			}
+		}
+		return $revoked;
+	}
+
 	/**
 	 * The key was used now (written at most once a minute), apart from the key's record: a
 	 * request still running when the key is revoked must not write the record back.

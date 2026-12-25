@@ -21,7 +21,7 @@ class Watch {
 	private const QUIET = 60;
 	/** The errors that say nothing about the engine: the question's own, or a stop. */
 	private const IGNORED = [Errors::CANCELLED, Errors::EMPTY, Errors::NO_IMAGES, Errors::TOO_MANY_IMAGES, Errors::IMAGE_TOO_LARGE, Errors::IMAGE_TYPE,
-		Errors::USER_NOT_ALLOWED, Errors::APP_NOT_ALLOWED, Errors::NO_SCENARIO];
+		Errors::USER_NOT_ALLOWED, Errors::APP_NOT_ALLOWED, Errors::NO_SCENARIO, Errors::SIGN_IN_FIRST];
 
 	public function __construct(
 		private IDBConnection $db,

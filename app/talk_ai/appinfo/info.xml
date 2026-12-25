@@ -70,8 +70,11 @@ Enable the bot in a conversation (conversation settings, Bots). In a conversatio
         <command>OCA\TalkAi\Command\Ask</command>
         <command>OCA\TalkAi\Command\Metrics</command>
         <command>OCA\TalkAi\Command\ApiKey</command>
+        <command>OCA\TalkAi\Command\PersonalLogin</command>
     </commands>
     <settings>
         <admin>OCA\TalkAi\Settings\Admin</admin>
+        <personal>OCA\TalkAi\Settings\Personal</personal>
+        <personal-section>OCA\TalkAi\Settings\PersonalSection</personal-section>
     </settings>
 </info>
