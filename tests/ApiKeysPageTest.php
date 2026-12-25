@@ -85,6 +85,18 @@ class ApiKeysPageTest extends TestCase {
 		$this->assertSame(404, $this->controller()->update('000000000000', ['*'], 1, 1, 1)->getStatus());
 	}
 
+	public function testAChangeWithoutEveryLimitOrWithOddModelsIsRefusedAndChangesNothing(): void {
+		[$key, $record] = $this->keys()->create('opengym', ['talk-ai'], 10, 500, 2);
+		$missing = $this->controller()->update($record['id'], ['*']);
+		$this->assertSame(400, $missing->getStatus());
+		$this->assertSame(['rate', 'daily', 'concurrent'], array_keys($missing->getData()['errors']), 'a limit left out is not "none"');
+		$this->assertSame(400, $this->controller()->update($record['id'], [['*']], 1, 1, 1)->getStatus());
+		$this->assertSame(400, $this->controller()->update($record['id'], [str_repeat('m', 101)], 1, 1, 1)->getStatus());
+		$this->assertSame(400, $this->controller()->create('other', ['talk-ai', 7])->getStatus());
+		$now = $this->keys()->find($key);
+		$this->assertSame([['talk-ai'], 10, 500, 2], [$now['models'], $now['rate'], $now['daily'], $now['concurrent']]);
+	}
+
 	public function testARevokedKeyIsGoneAndNotBroughtBackByAChange(): void {
 		[$key, $record] = $this->keys()->create('opengym', ['*'], 10, 500, 2);
 		$this->assertSame(404, $this->controller()->revoke('opengym')->getStatus(), 'by id alone, not by name');

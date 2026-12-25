@@ -365,6 +365,7 @@ OC.L10N.register(
         "Revoke the key \"{name}\"? Apps that use it stop working at once.": "Den Schlüssel „{name}“ widerrufen? Apps, die ihn nutzen, funktionieren sofort nicht mehr.",
         "Created.": "Erstellt.",
         "Copied.": "Kopiert.",
-        "Not copied: select it and copy it by hand.": "Nicht kopiert: markiere ihn und kopiere ihn von Hand."
+        "Not copied: select it and copy it by hand.": "Nicht kopiert: markiere ihn und kopiere ihn von Hand.",
+        "Hide the key": "Schlüssel ausblenden"
     },
     "nplurals=2; plural=(n != 1);");

@@ -576,6 +576,14 @@
 	const day = (seconds) => (seconds > 0 ? new Date(seconds * 1000).toLocaleString() : t('never'))
 	const apiErrors = (json) => Object.entries(json.errors || {}).map(([k, v]) => k + ': ' + v).join('; ') || t('Not saved.')
 
+	// The key just made, shown until dismissed, revoked or the page is left.
+	let newKeyId = ''
+	function hideNewKey() {
+		newKeyId = ''
+		document.getElementById('talk-ai-api-new-key').value = ''
+		document.getElementById('talk-ai-api-new').hidden = true
+	}
+
 	function renderApi() {
 		document.getElementById('talk-ai-api-enabled').checked = api.enabled
 		document.getElementById('talk-ai-api-state').textContent = api.stopped ? t('The emergency stop is on: the API answers 503 until the bot is started again.') : ''
@@ -592,13 +600,18 @@
 			const rate = limit(key.rate, t('Per minute'))
 			const daily = limit(key.daily, t('Per day'))
 			const concurrent = limit(key.concurrent, t('At once'))
-			const save = async () => {
+			// One save at a time per key, each with the fields as they are when it starts: a later
+			// change never loses to an earlier request that finished after it.
+			let queue = Promise.resolve()
+			const save = () => {
 				result.textContent = t('Saving …')
-				const r = await send('PUT', '/settings/api/keys/' + key.id, { models: list(models.value), rate: rate.value, daily: daily.value, concurrent: concurrent.value })
-				result.textContent = r.ok ? t('Saved.') : t('Not saved: {error}', { error: apiErrors(r.json) })
-				if (r.ok) {
-					Object.assign(key, r.json.record)
-				}
+				queue = queue.then(async () => {
+					const r = await send('PUT', '/settings/api/keys/' + key.id, { models: list(models.value), rate: rate.value, daily: daily.value, concurrent: concurrent.value })
+					result.textContent = r.ok ? t('Saved.') : t('Not saved: {error}', { error: apiErrors(r.json) })
+					if (r.ok) {
+						Object.assign(key, r.json.record)
+					}
+				})
 			}
 			;[models, rate, daily, concurrent].forEach((input) => input.addEventListener('change', save))
 			const revoke = el('button', { type: 'button' }, t('Revoke'))
@@ -608,6 +621,9 @@
 				}
 				const r = await send('DELETE', '/settings/api/keys/' + key.id)
 				if (r.ok) {
+					if (newKeyId === key.id) {
+						hideNewKey()
+					}
 					api.keys = r.json.keys
 					renderApi()
 				} else {
@@ -650,6 +666,7 @@
 			return
 		}
 		stateLine.textContent = t('Created.')
+		newKeyId = r.json.record.id
 		document.getElementById('talk-ai-api-new-key').value = r.json.key
 		document.getElementById('talk-ai-api-new').hidden = false
 		document.getElementById('talk-ai-api-copy-state').textContent = ''
@@ -657,6 +674,7 @@
 		api.keys = r.json.keys
 		renderApi()
 	})
+	document.getElementById('talk-ai-api-dismiss').addEventListener('click', hideNewKey)
 	document.getElementById('talk-ai-api-copy').addEventListener('click', async () => {
 		const input = document.getElementById('talk-ai-api-new-key')
 		const stateLine = document.getElementById('talk-ai-api-copy-state')

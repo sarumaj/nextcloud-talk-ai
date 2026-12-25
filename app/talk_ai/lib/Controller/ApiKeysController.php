@@ -68,7 +68,8 @@ class ApiKeysController extends Controller {
 		return new DataResponse(['key' => $key, 'record' => $record, 'keys' => $this->keys->all()]);
 	}
 
-	public function update(string $id, mixed $models = [], mixed $rate = 0, mixed $daily = 0, mixed $concurrent = 0): DataResponse {
+	/** Models and all three limits, each required: a limit left out would otherwise mean none. */
+	public function update(string $id, mixed $models = null, mixed $rate = null, mixed $daily = null, mixed $concurrent = null): DataResponse {
 		$errors = [];
 		$limits = $this->limits($rate, $daily, $concurrent, $errors);
 		if ($errors !== []) {
@@ -93,10 +94,20 @@ class ApiKeysController extends Controller {
 		return new DataResponse(['keys' => $this->keys->all()]);
 	}
 
-	/** @return list<string> the models as a list, from a list or a comma-separated text */
+	/**
+	 * The models as a list, from a list of texts or a comma-separated text.
+	 *
+	 * @return list<string>
+	 * @throws \InvalidArgumentException for anything else (ApiKeys says what is a model)
+	 */
 	private static function models(mixed $models): array {
 		$list = is_array($models) ? $models : explode(',', is_string($models) ? $models : '');
-		return array_values(array_filter(array_map(fn ($m) => is_scalar($m) ? trim((string)$m) : '', $list), 'strlen'));
+		foreach ($list as $model) {
+			if (!is_string($model)) {
+				throw new \InvalidArgumentException('the models are a list of model ids');
+			}
+		}
+		return array_values(array_filter(array_map('trim', $list), 'strlen'));
 	}
 
 	/**

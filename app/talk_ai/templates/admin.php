@@ -113,8 +113,9 @@ $docs = 'https://git.ciepiela.org/dawid/nextcloud-talk-ai/src/branch/main/docs/a
 			<p><button type="button" class="primary" id="talk-ai-api-create-button"><?php p($l->t('Create key')); ?></button> <span id="talk-ai-api-create-state" role="status"></span></p>
 			<div id="talk-ai-api-new" hidden>
 				<label for="talk-ai-api-new-key"><?php p($l->t('The new key, shown only now: copy it into the client app\'s settings.')); ?></label>
-				<input id="talk-ai-api-new-key" type="text" readonly>
-				<button type="button" id="talk-ai-api-copy"><?php p($l->t('Copy')); ?></button> <span id="talk-ai-api-copy-state" role="status"></span>
+				<input id="talk-ai-api-new-key" type="text" readonly autocomplete="off">
+				<button type="button" id="talk-ai-api-copy"><?php p($l->t('Copy')); ?></button>
+				<button type="button" id="talk-ai-api-dismiss"><?php p($l->t('Hide the key')); ?></button> <span id="talk-ai-api-copy-state" role="status"></span>
 			</div>
 		</fieldset>
 	</section>

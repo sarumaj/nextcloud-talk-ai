@@ -74,7 +74,9 @@ class ApiKeys {
 			return null;
 		}
 		$record = ['models' => $models, 'rate' => $rate, 'daily' => $daily, 'concurrent' => $concurrent] + $record;
-		// Read again right before the write: a key revoked meanwhile is not brought back.
+		// Read again right before the write, which narrows (not closes) the window in which a revoke
+		// meanwhile is undone; Nextcloud's app config then updates a row that is gone, which brings
+		// nothing back. A revoke is final either way when made after the change.
 		if ($this->get($id) === null) {
 			return null;
 		}
@@ -95,8 +97,8 @@ class ApiKeys {
 			throw new \InvalidArgumentException('name the models the key may use (or *)');
 		}
 		foreach ($models as $model) {
-			if (strlen($model) > 200 || preg_match('/[\x00-\x1f,]/', $model) === 1) {
-				throw new \InvalidArgumentException('a model id is at most 200 characters, without commas');
+			if (strlen($model) > 100 || preg_match('/[\x00-\x1f,]/', $model) === 1) {
+				throw new \InvalidArgumentException('a model id is at most 100 characters (as a request\'s), without commas');
 			}
 		}
 		if ($rate < 0 || $daily < 0 || $concurrent < 0) {
