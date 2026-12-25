@@ -1,6 +1,10 @@
 # Changelog
 
+<!-- markdownlint-disable MD013 -->
+
 ## Unreleased
+
+## 1.7.0 - 2026-12-25
 
 ### Added
 
