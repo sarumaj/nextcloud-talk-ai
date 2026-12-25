@@ -29,6 +29,12 @@ return [
 		['name' => 'settings#models', 'url' => '/settings/ai/engines/{name}/models', 'verb' => 'GET'],
 		['name' => 'settings#test', 'url' => '/settings/ai/engines/{name}/test', 'verb' => 'POST'],
 		['name' => 'settings#probe', 'url' => '/settings/ai/engines/{name}/probe', 'verb' => 'POST'],
+		// The OpenAI-compatible API's switch and keys on the administration page.
+		['name' => 'api_keys#index', 'url' => '/settings/api', 'verb' => 'GET'],
+		['name' => 'api_keys#enable', 'url' => '/settings/api', 'verb' => 'PUT'],
+		['name' => 'api_keys#create', 'url' => '/settings/api/keys', 'verb' => 'POST'],
+		['name' => 'api_keys#update', 'url' => '/settings/api/keys/{id}', 'verb' => 'PUT'],
+		['name' => 'api_keys#revoke', 'url' => '/settings/api/keys/{id}', 'verb' => 'DELETE'],
 		// The engines' state for Prometheus, with the bearer token of metrics_token.
 		['name' => 'metrics#run', 'url' => '/metrics', 'verb' => 'GET'],
 		// A question of the OCS API, handed over the same way (Ai\Tickets).

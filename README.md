@@ -141,7 +141,7 @@ Whether the AI connection works, and when its sign-in or key runs out, is there 
 (`occ talk_ai:metrics`, for every engine alike; [Monitoring](docs/admin.md#monitoring)).
 
 Other self-hosted apps can use the same engines through an OpenAI-compatible API (chat
-completions, off by default, a key per app;
+completions, off by default, a key per app, kept under Administration settings → AI in Talk;
 [OpenAI-compatible API](docs/admin.md#openai-compatible-api)).
 
 ### The document sandbox (optional)

@@ -454,7 +454,8 @@ scenarios*). The same keys work with `occ config:app:set talk_ai <key> --value �
   Document jobs keep nothing of their steps: no protocol, no page images; previews are
   removed (for good, not into the trash bin) when the job ends.
 - **Emergency stop**: conversations and people switched off; also
-  `occ talk_ai:stop all|room <token>|user <id>` and `occ talk_ai:start`.
+  `occ talk_ai:stop all|room <token>|user <id>` and `occ talk_ai:start`. Stopped for all, the
+  OpenAI-compatible API answers 503 as well.
 - **House styles**: templates, logo, colours and fonts per group, uploaded on the page
   (kept in the app's data, not in anyone's files).
 - **Debugging**: questions and answers in the log for some hours, masked; off by
@@ -574,7 +575,14 @@ No provider says when a sign-in runs out, so the date is the administrator's: a 
 Other self-hosted apps (openGym's AI Coach, anything that speaks OpenAI's chat completions) can
 use the engines of AI in Talk through an OpenAI-compatible API, without knowing which provider
 answers or how (an API key, an OpenAI-compatible server or a CLI on a subscription). It is off
-by default; switched off, its routes answer 404.
+by default; switched off, its routes answer 404. While the bot's emergency stop for everyone is
+on (`occ talk_ai:stop all`), every request with a valid key answers 503 (`service_unavailable`,
+`Retry-After: 300`) until `occ talk_ai:start`; a request already running finishes.
+
+The switch and the keys are under **Administration settings → AI in Talk → OpenAI-compatible
+API**: the keys with their models, limits, user, creation and last use; models and limits change
+as they are edited (saved at once); *Create key* shows the new key once, with a button to copy
+it; *Revoke* ends a key at once. The same from the command line:
 
 ```bash
 occ config:app:set talk_ai openai_api --value yes
@@ -637,9 +645,9 @@ What a request may hold:
 Errors are OpenAI's `{"error": {"message", "type", "code", "param"}}`: 400 a bad request, 401 a
 wrong key, 403 a model the key may not use, 404 an unknown model, 429 a key's limit or the
 provider's rate limit, 502 a failed engine or an answer that did not fit the schema, 503 an
-engine not ready or the server busy, 504 an engine that took too long. What a provider or CLI
-said stays out of the answer and the log line (key name, model and error word; never messages
-or keys); the engine's last error is on the administration page and in the metrics.
+engine not ready, the server busy or the emergency stop, 504 an engine that took too long. What
+a provider or CLI said stays out of the answer and the log line (key name, model and error word;
+never messages or keys); the engine's last error is on the administration page and in the metrics.
 
 **Timeouts:** an answer runs in the request, as long as the engine takes (each engine's own
 timeout, 600 seconds by default per turn; a repaired JSON answer takes two; a fallback chain

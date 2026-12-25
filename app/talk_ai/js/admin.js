@@ -571,8 +571,106 @@
 	document.getElementById('talk-ai-add-bot').addEventListener('click', () => {
 		document.getElementById('talk-ai-bots').append(botBox('', {}, true))
 	})
+	// The OpenAI-compatible API: its switch and keys, each change saved as it is made.
+	const api = { enabled: false, stopped: false, models: [], keys: [] }
+	const day = (seconds) => (seconds > 0 ? new Date(seconds * 1000).toLocaleString() : t('never'))
+	const apiErrors = (json) => Object.entries(json.errors || {}).map(([k, v]) => k + ': ' + v).join('; ') || t('Not saved.')
+
+	function renderApi() {
+		document.getElementById('talk-ai-api-enabled').checked = api.enabled
+		document.getElementById('talk-ai-api-state').textContent = api.stopped ? t('The emergency stop is on: the API answers 503 until the bot is started again.') : ''
+		document.getElementById('talk-ai-api-models-help').textContent = t('The models there are: {models}', { models: api.models.join(', ') || t('none') })
+		const body = document.querySelector('#talk-ai-api-keys tbody')
+		if (!api.keys.length) {
+			body.replaceChildren(el('tr', {}, el('td', { colSpan: 9 }, t('No keys.'))))
+			return
+		}
+		body.replaceChildren(...api.keys.map((key) => {
+			const result = el('span', { role: 'status' })
+			const models = el('input', { type: 'text', value: key.models.join(', '), 'aria-label': key.name + ': ' + t('Models (separated by commas, * for all)') })
+			const limit = (value, label) => el('input', { type: 'number', min: 0, value, 'aria-label': key.name + ': ' + label })
+			const rate = limit(key.rate, t('Per minute'))
+			const daily = limit(key.daily, t('Per day'))
+			const concurrent = limit(key.concurrent, t('At once'))
+			const save = async () => {
+				result.textContent = t('Saving …')
+				const r = await send('PUT', '/settings/api/keys/' + key.id, { models: list(models.value), rate: rate.value, daily: daily.value, concurrent: concurrent.value })
+				result.textContent = r.ok ? t('Saved.') : t('Not saved: {error}', { error: apiErrors(r.json) })
+				if (r.ok) {
+					Object.assign(key, r.json.record)
+				}
+			}
+			;[models, rate, daily, concurrent].forEach((input) => input.addEventListener('change', save))
+			const revoke = el('button', { type: 'button' }, t('Revoke'))
+			revoke.addEventListener('click', async () => {
+				if (!window.confirm(t('Revoke the key "{name}"? Apps that use it stop working at once.', { name: key.name }))) {
+					return
+				}
+				const r = await send('DELETE', '/settings/api/keys/' + key.id)
+				if (r.ok) {
+					api.keys = r.json.keys
+					renderApi()
+				} else {
+					result.textContent = t('Not saved: {error}', { error: apiErrors(r.json) })
+				}
+			})
+			return el('tr', {}, el('td', {}, key.name), el('td', {}, models), el('td', {}, rate), el('td', {}, daily), el('td', {}, concurrent),
+				el('td', {}, key.user || '–'), el('td', {}, day(key.created)), el('td', {}, day(key.last_used)), el('td', {}, revoke, ' ', result))
+		}))
+	}
+
+	async function loadApi() {
+		const r = await send('GET', '/settings/api')
+		if (r.ok) {
+			Object.assign(api, r.json)
+			renderApi()
+		}
+	}
+
+	document.getElementById('talk-ai-api-enabled').addEventListener('change', async (event) => {
+		const stateLine = document.getElementById('talk-ai-api-state')
+		const r = await send('PUT', '/settings/api', { enabled: event.target.checked })
+		if (r.ok) {
+			Object.assign(api, r.json)
+			renderApi()
+			stateLine.textContent = (api.stopped ? stateLine.textContent + ' ' : '') + t('Saved.')
+		} else {
+			event.target.checked = !event.target.checked
+			stateLine.textContent = t('Not saved.')
+		}
+	})
+	document.getElementById('talk-ai-api-create-button').addEventListener('click', async () => {
+		const field = (name) => document.getElementById('talk-ai-api-' + name).value
+		const stateLine = document.getElementById('talk-ai-api-create-state')
+		const r = await send('POST', '/settings/api/keys', {
+			name: field('name').trim(), models: list(field('models')), rate: field('rate'), daily: field('daily'), concurrent: field('concurrent'), user: field('user').trim(),
+		})
+		if (!r.ok) {
+			stateLine.textContent = t('Not saved: {error}', { error: apiErrors(r.json) })
+			return
+		}
+		stateLine.textContent = t('Created.')
+		document.getElementById('talk-ai-api-new-key').value = r.json.key
+		document.getElementById('talk-ai-api-new').hidden = false
+		document.getElementById('talk-ai-api-copy-state').textContent = ''
+		document.getElementById('talk-ai-api-name').value = ''
+		api.keys = r.json.keys
+		renderApi()
+	})
+	document.getElementById('talk-ai-api-copy').addEventListener('click', async () => {
+		const input = document.getElementById('talk-ai-api-new-key')
+		const stateLine = document.getElementById('talk-ai-api-copy-state')
+		try {
+			await navigator.clipboard.writeText(input.value)
+			stateLine.textContent = t('Copied.')
+		} catch (e) {
+			input.select()
+			stateLine.textContent = t('Not copied: select it and copy it by hand.')
+		}
+	})
 	document.getElementById('talk-ai-check').addEventListener('click', () => status(true))
 	fill(state)
 	status()
 	loadConnection()
+	loadApi()
 })()

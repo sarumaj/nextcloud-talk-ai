@@ -11,7 +11,10 @@
   a Nextcloud user), stored as an HMAC; JSON answers (`response_format` `json_object` and
   `json_schema`) natively where the engine has structured output, else asked for, checked against
   the schema and asked for once more; keep-alive comments while a streamed answer waits; requests,
-  failures and time per key and model in the metrics. No tool calls.
+  failures and time per key and model in the metrics. No tool calls. The switch and the keys
+  are also on the administration page (create with the key shown once and a copy button, models
+  and limits edited in place, revoke); the emergency stop (`occ talk_ai:stop all`) makes the API
+  answer 503 until the bot is started again.
 
 ### Changed
 

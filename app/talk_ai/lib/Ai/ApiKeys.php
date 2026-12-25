@@ -50,21 +50,59 @@ class ApiKeys {
 		if ($this->byName($name) !== null) {
 			throw new \InvalidArgumentException('a key named ' . $name . ' exists');
 		}
-		$models = array_values(array_unique(array_filter(array_map('trim', $models), 'strlen')));
-		if ($models === []) {
-			throw new \InvalidArgumentException('name the models the key may use (or *)');
-		}
+		$models = self::checked($models, $rate, $daily, $concurrent);
 		do {
 			$id = bin2hex(random_bytes(6));
 		} while ($this->get($id) !== null);
 		$key = 'tai_' . $id . '_' . $this->random->generate(40, ISecureRandom::CHAR_ALPHANUMERIC);
-		if ($rate < 0 || $daily < 0 || $concurrent < 0) {
-			throw new \InvalidArgumentException('a limit is 0 (none) or more');
-		}
 		$record = ['id' => $id, 'name' => $name, 'hash' => $this->hash($key), 'models' => $models, 'rate' => $rate,
 			'daily' => $daily, 'concurrent' => $concurrent, 'user' => $user, 'created' => time(), 'last_used' => 0];
 		$this->put($record);
 		return [$key, $record];
+	}
+
+	/**
+	 * Changes a key's models and limits (its name, user and secret stay); its record without the
+	 * hash, or null when there is no such key.
+	 *
+	 * @param list<string> $models
+	 */
+	public function update(string $id, array $models, int $rate, int $daily, int $concurrent): ?array {
+		$models = self::checked($models, $rate, $daily, $concurrent);
+		$record = $this->get($id);
+		if ($record === null) {
+			return null;
+		}
+		$record = ['models' => $models, 'rate' => $rate, 'daily' => $daily, 'concurrent' => $concurrent] + $record;
+		// Read again right before the write: a key revoked meanwhile is not brought back.
+		if ($this->get($id) === null) {
+			return null;
+		}
+		$this->put($record);
+		unset($record['hash']);
+		return $record;
+	}
+
+	/**
+	 * The models as a key keeps them, once the limits are checked.
+	 *
+	 * @param list<string> $models
+	 * @return list<string>
+	 */
+	private static function checked(array $models, int $rate, int $daily, int $concurrent): array {
+		$models = array_values(array_unique(array_filter(array_map('trim', $models), 'strlen')));
+		if ($models === []) {
+			throw new \InvalidArgumentException('name the models the key may use (or *)');
+		}
+		foreach ($models as $model) {
+			if (strlen($model) > 200 || preg_match('/[\x00-\x1f,]/', $model) === 1) {
+				throw new \InvalidArgumentException('a model id is at most 200 characters, without commas');
+			}
+		}
+		if ($rate < 0 || $daily < 0 || $concurrent < 0) {
+			throw new \InvalidArgumentException('a limit is 0 (none) or more');
+		}
+		return $models;
 	}
 
 	/** @return list<array> every key, by name; without their hashes */

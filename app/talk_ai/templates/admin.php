@@ -68,6 +68,57 @@ $docs = 'https://git.ciepiela.org/dawid/nextcloud-talk-ai/src/branch/main/docs/a
 		</table>
 	</section>
 
+	<section id="talk-ai-api" aria-labelledby="talk-ai-api-title">
+		<h3 id="talk-ai-api-title"><?php p($l->t('OpenAI-compatible API')); ?></h3>
+		<p class="settings-hint"><?php p($l->t('Other apps use the engines through an OpenAI-compatible API, each with a key of its own. Base URL: /index.php/apps/talk_ai/v1. Also: occ talk_ai:api-key.')); ?></p>
+		<div class="talk-ai-field">
+			<input type="checkbox" class="checkbox" id="talk-ai-api-enabled">
+			<label for="talk-ai-api-enabled"><?php p($l->t('The API answers (off: 404)')); ?></label>
+			<span id="talk-ai-api-state" role="status"></span>
+		</div>
+		<table class="talk-ai-table" id="talk-ai-api-keys" aria-label="<?php p($l->t('API keys')); ?>">
+			<thead><tr><th scope="col"><?php p($l->t('Name')); ?></th><th scope="col"><?php p($l->t('Models (separated by commas, * for all)')); ?></th>
+				<th scope="col"><?php p($l->t('Per minute')); ?></th><th scope="col"><?php p($l->t('Per day')); ?></th><th scope="col"><?php p($l->t('At once')); ?></th>
+				<th scope="col"><?php p($l->t('For user')); ?></th><th scope="col"><?php p($l->t('Created')); ?></th><th scope="col"><?php p($l->t('Last used')); ?></th><th scope="col"></th></tr></thead>
+			<tbody><tr><td colspan="9"><?php p($l->t('Loading …')); ?></td></tr></tbody>
+		</table>
+		<p class="settings-hint"><?php p($l->t('Limits: 0 means no limit. Changes are saved as you make them.')); ?></p>
+		<fieldset class="talk-ai-style" id="talk-ai-api-create">
+			<legend><strong><?php p($l->t('Create a key')); ?></strong></legend>
+			<div class="talk-ai-field">
+				<label for="talk-ai-api-name"><?php p($l->t('Name (the client app)')); ?></label>
+				<input id="talk-ai-api-name" type="text" placeholder="<?php p($l->t('e.g. opengym')); ?>">
+			</div>
+			<div class="talk-ai-field">
+				<label for="talk-ai-api-models"><?php p($l->t('Models (separated by commas, * for all)')); ?></label>
+				<input id="talk-ai-api-models" type="text" aria-describedby="talk-ai-api-models-help">
+				<p class="settings-hint" id="talk-ai-api-models-help"></p>
+			</div>
+			<div class="talk-ai-field">
+				<label for="talk-ai-api-rate"><?php p($l->t('Per minute')); ?></label>
+				<input id="talk-ai-api-rate" type="number" min="0" value="10">
+			</div>
+			<div class="talk-ai-field">
+				<label for="talk-ai-api-daily"><?php p($l->t('Per day')); ?></label>
+				<input id="talk-ai-api-daily" type="number" min="0" value="500">
+			</div>
+			<div class="talk-ai-field">
+				<label for="talk-ai-api-concurrent"><?php p($l->t('At once')); ?></label>
+				<input id="talk-ai-api-concurrent" type="number" min="0" value="2">
+			</div>
+			<div class="talk-ai-field">
+				<label for="talk-ai-api-user"><?php p($l->t('For user (optional user id)')); ?></label>
+				<input id="talk-ai-api-user" type="text">
+			</div>
+			<p><button type="button" class="primary" id="talk-ai-api-create-button"><?php p($l->t('Create key')); ?></button> <span id="talk-ai-api-create-state" role="status"></span></p>
+			<div id="talk-ai-api-new" hidden>
+				<label for="talk-ai-api-new-key"><?php p($l->t('The new key, shown only now: copy it into the client app\'s settings.')); ?></label>
+				<input id="talk-ai-api-new-key" type="text" readonly>
+				<button type="button" id="talk-ai-api-copy"><?php p($l->t('Copy')); ?></button> <span id="talk-ai-api-copy-state" role="status"></span>
+			</div>
+		</fieldset>
+	</section>
+
 	<p class="settings-hint"><?php p($l->t('The settings below are saved as you change them; the line at the bottom of the window says whether they were.')); ?></p>
 	<form id="talk-ai-form" novalidate>
 	<?php foreach ($sections as $section => [$title, $hint]) { ?>
