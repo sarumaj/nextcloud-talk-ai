@@ -99,9 +99,17 @@ class ApiKey extends Command {
 				$output->writeln('<comment>' . $model . ' is no model now (the models: ' . (implode(', ', $known) ?: 'none') . ').</comment>');
 			}
 		}
+		$limits = [];
+		foreach (['rate-per-minute', 'daily', 'concurrent'] as $option) {
+			$value = (string)$input->getOption($option);
+			if (preg_match('/^\d{1,9}$/', $value) !== 1) {
+				$output->writeln('<error>--' . $option . ' is a whole number, 0 for no limit.</error>');
+				return 1;
+			}
+			$limits[] = (int)$value;
+		}
 		try {
-			[$key, $record] = $this->keys->create($name, $models, (int)$input->getOption('rate-per-minute'), (int)$input->getOption('daily'),
-				(int)$input->getOption('concurrent'), $user);
+			[$key, $record] = $this->keys->create($name, $models, $limits[0], $limits[1], $limits[2], $user);
 		} catch (\InvalidArgumentException $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');
 			return 1;

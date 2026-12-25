@@ -629,7 +629,8 @@ What a request may hold:
 - **`stream: true`:** server-sent events in OpenAI's chunk format, ending with `data: [DONE]`
   (`stream_options.include_usage` adds the usage chunk). Text comes as the engine writes it,
   except for a JSON answer, which comes whole once checked. An error after the first chunk comes
-  as an event `{"error": …}`.
+  as an event `{"error": …}`; an engine that fails after it streamed text is not followed by its
+  fallback (the answers would run together).
 - **Not supported:** `tools`, `functions` and `tool` messages (400), `n` other than 1.
 - **Usage:** the provider's token counts where it reports them, else zeros.
 
@@ -637,7 +638,8 @@ Errors are OpenAI's `{"error": {"message", "type", "code", "param"}}`: 400 a bad
 wrong key, 403 a model the key may not use, 404 an unknown model, 429 a key's limit or the
 provider's rate limit, 502 a failed engine or an answer that did not fit the schema, 503 an
 engine not ready or the server busy, 504 an engine that took too long. What a provider or CLI
-said stays in the server's log (key name, model and error word; never messages or keys).
+said stays out of the answer and the log line (key name, model and error word; never messages
+or keys); the engine's last error is on the administration page and in the metrics.
 
 **Timeouts:** an answer runs in the request, as long as the engine takes (each engine's own
 timeout, 600 seconds by default per turn; a repaired JSON answer takes two; a fallback chain

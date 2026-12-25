@@ -13,6 +13,12 @@
   the schema and asked for once more; keep-alive comments while a streamed answer waits; requests,
   failures and time per key and model in the metrics. No tool calls.
 
+### Changed
+
+- **engines:** `claude-cli` gets the system prompt as a file (`--system-prompt-file`) wherever its
+  version takes one, not as an argument the process list shows; a fallback chain no longer hands
+  a question to the next engine once the first one has streamed text of its answer.
+
 ## 1.6.0 - 2026-12-21
 
 ### Added

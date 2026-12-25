@@ -85,7 +85,7 @@ class OpenAiApiTest extends TestCase {
 	private function controller(string $authorization, string $body = ''): TestOpenAiController {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getHeader')->willReturnCallback(fn (string $h) => $h === 'Authorization' ? $authorization : '');
-		$controller = new TestOpenAiController('talk_ai', $request, $this->api(), $this->keys());
+		$controller = new TestOpenAiController('talk_ai', $request, $this->api(), $this->keys(), $this->createStub(\Psr\Log\LoggerInterface::class));
 		$controller->raw = $body;
 		return $controller;
 	}
@@ -111,15 +111,56 @@ class OpenAiApiTest extends TestCase {
 		$this->assertNull($keys->find($key));
 	}
 
+	public function testNamesLikeAnIdAndNegativeLimitsAreRefused(): void {
+		foreach ([['abcdef012345', 1], ['ok', -1]] as [$name, $rate]) {
+			try {
+				$this->keys()->create($name, ['*'], $rate, 0, 0);
+				$this->fail($name);
+			} catch (\InvalidArgumentException) {
+				$this->addToAssertionCount(1);
+			}
+		}
+	}
+
+	public function testARevokedKeyStaysRevokedWhenARunningRequestTouchesIt(): void {
+		[$key, $record] = $this->key();
+		$keys = $this->keys();
+		$found = $keys->find($key);
+		$keys->revoke('opengym');
+		$keys->touch($found);
+		$this->assertNull($keys->find($key));
+		$this->assertSame([], $keys->all());
+		$this->assertNotNull($record);
+	}
+
+	public function testTheFallbackStopsOnceTextWasStreamed(): void {
+		$first = new StreamingScriptEngine([function (Request $r): Turn {
+			($r->onDelta)('Half an ans');
+			return Turn::failed(Errors::BUSY);
+		}]);
+		$second = new StreamingScriptEngine([new Turn('Another answer')]);
+		$chain = new \OCA\TalkAi\Ai\Engine\Fallback(['a' => $first, 'b' => $second]);
+		$turn = $chain->turn(new Request('', [Request::message('user', [Request::text('hi')])], onDelta: function (): void {
+		}));
+		$this->assertSame(Errors::BUSY, $turn->error);
+		$this->assertSame([], $second->requests);
+		// Without text streamed the next engine answers, as before.
+		$first->turns = [Turn::failed(Errors::BUSY)];
+		$this->assertSame('Another answer', $chain->turn(new Request('', [Request::message('user', [Request::text('hi')])]))->text);
+	}
+
 	public function testKeyNamesAreCheckedAndUnique(): void {
 		$this->key();
 		$this->expectException(\InvalidArgumentException::class);
 		$this->key();
 	}
 
-	public function testAKeyCanBeBoundToAUser(): void {
+	public function testAKeyCanBeBoundToAUserWhoMustBeAllowedTheBot(): void {
 		[$key] = $this->keys()->create('coach-anna', ['*'], 10, 100, 2, 'anna');
 		$this->assertSame('anna', $this->keys()->find($key)['user']);
+		$this->values['bots'] = json_encode(['gemini' => ['name' => 'Gemini', 'engine' => 'gemini', 'users' => ['ben']]]);
+		$response = $this->controller('Bearer ' . $key, json_encode(['model' => 'bot/gemini', 'messages' => [['role' => 'user', 'content' => 'hi']]]))->completions();
+		$this->assertSame(403, $response->getStatus());
 	}
 
 	public function testOffIs404AndAWrongKeyIs401AndThrottled(): void {
@@ -260,6 +301,10 @@ class OpenAiApiTest extends TestCase {
 		$this->assertSame('$.sets should have at least 1 items', Schema::check(['sets' => []], $schema, full: true));
 		$this->assertStringStartsWith('$.kind fits none', Schema::check(['sets' => [['kg' => 1]], 'kind' => 'legs'], $schema, full: true));
 		$this->assertSame('$.note should have at most 3 characters', Schema::check(['sets' => [['kg' => 1]], 'note' => 'long'], $schema, full: true));
+		// A schema that refers to itself without end is refused, not followed forever.
+		$loop = ['$defs' => ['a' => ['$ref' => '#/$defs/b'], 'b' => ['$ref' => '#/$defs/a']], '$ref' => '#/$defs/a'];
+		$this->assertStringContainsString('nests deeper', Schema::check(['x' => 1], $loop, full: true));
+		$this->assertStringContainsString('more than one', Schema::check(5, ['oneOf' => [['type' => 'integer'], ['type' => 'number']]], full: true));
 		// The basic check (tools' arguments) stays as it was.
 		$this->assertSame('', Schema::check(['sets' => [['kg' => 900]]], $schema));
 	}

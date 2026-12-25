@@ -8,6 +8,7 @@ namespace OCA\TalkAi\Ai;
 
 use OCA\TalkAi\Service\Bots;
 use OCP\IAppConfig;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -45,6 +46,7 @@ class OpenAiApi {
 		private ?Counters $counters = null,
 		private ?ApiUsage $usage = null,
 		private ?LoggerInterface $logger = null,
+		private ?IUserManager $users = null,
 	) {
 	}
 
@@ -74,7 +76,7 @@ class OpenAiApi {
 	public function listFor(array $key): array {
 		$data = [];
 		foreach ($this->models() as $id) {
-			if (ApiKeys::allows($key, $id)) {
+			if ($this->may($key, $id)) {
 				$data[] = ['id' => $id, 'object' => 'model', 'created' => 0, 'owned_by' => 'talk_ai'];
 			}
 		}
@@ -92,15 +94,16 @@ class OpenAiApi {
 			throw ApiError::bad('The body must be a JSON object.');
 		}
 		$model = $body['model'] ?? null;
-		if (!is_string($model) || $model === '') {
-			throw ApiError::bad('model is required.', 'missing_model', 'model');
+		if (!is_string($model) || $model === '' || strlen($model) > 100) {
+			throw ApiError::bad('model is required (an id of GET /v1/models).', 'missing_model', 'model');
 		}
 		if (!$this->exists($model)) {
-			throw new ApiError(404, 'The model ' . $model . ' does not exist.', 'invalid_request_error', 'model_not_found', 0, 'model');
+			throw new ApiError(404, 'The model does not exist.', 'invalid_request_error', 'model_not_found', 0, 'model');
 		}
-		if (!ApiKeys::allows($key, $model)) {
+		if (!$this->may($key, $model)) {
 			throw new ApiError(403, 'This key may not use the model ' . $model . '.', 'permission_error', 'model_not_allowed', 0, 'model');
 		}
+		$user = (string)($key['user'] ?? '');
 		if (!empty($body['tools']) || !empty($body['functions']) || !in_array($body['tool_choice'] ?? 'none', ['none', null], true)) {
 			throw ApiError::bad('Tool calling is not supported by this server.', 'tools_not_supported', 'tools');
 		}
@@ -119,13 +122,18 @@ class OpenAiApi {
 			throw ApiError::bad('max_tokens must be a positive integer.', 'invalid_value', 'max_tokens');
 		}
 		$schema = self::schema($body['response_format'] ?? null);
-		$status = $this->withModel($model, (string)($key['user'] ?? ''), fn (Engine $engine) => $engine->status())
+		$status = $this->withModel($model, $user, fn (Engine $engine) => $engine->status())
 			->capped((int)$this->engines->setting('ai_max_images', '0'));
 		if (!$status->ready) {
-			throw new ApiError(503, 'The model ' . $model . ' is not ready (' . ($status->reason ?: Errors::NOT_READY) . ').', 'server_error', 'engine_unavailable', 60);
+			// The error word only: a provider's own message stays on the server.
+			$reason = $status->reason === '' || str_starts_with($status->reason, 'provider:') ? Errors::NOT_READY : $status->reason;
+			throw new ApiError(503, 'The model ' . $model . ' is not ready (' . $reason . ').', 'server_error', 'engine_unavailable', 60);
 		}
 		[$system, $messages] = self::messages($body['messages'] ?? null, $status);
 		$stream = $body['stream'] ?? false;
+		if (isset($body['stream_options']) && (!is_array($body['stream_options']) || !is_bool($body['stream_options']['include_usage'] ?? false))) {
+			throw ApiError::bad('stream_options.include_usage must be a boolean.', 'invalid_type', 'stream_options');
+		}
 		return [
 			'model' => $model,
 			'request' => new Request(
@@ -178,11 +186,23 @@ class OpenAiApi {
 	 *
 	 * @param ?callable(string): void $onDelta the answer's text as it comes (prepared 'streaming' only)
 	 * @param ?callable(): void $tick called while the engine waits (keep-alive)
+	 * @param int $slot the request's slot (acquire()), renewed while the engine works
 	 * @return array{content: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}}
 	 * @throws ApiError
 	 */
-	public function run(array $key, array $prepared, ?callable $onDelta = null, ?callable $tick = null): array {
+	public function run(array $key, array $prepared, ?callable $onDelta = null, ?callable $tick = null, int $slot = 0): array {
 		$started = microtime(true);
+		$renewed = $started;
+		$waiting = function () use ($tick, $slot, &$renewed): void {
+			// A slot whose worker died runs out after its lease; one that works on is renewed.
+			if ($slot > 0 && microtime(true) - $renewed > 60) {
+				$this->limits?->renew($slot);
+				$renewed = microtime(true);
+			}
+			if ($tick !== null) {
+				$tick();
+			}
+		};
 		/** @var Request $request */
 		$request = $prepared['request'];
 		if ($onDelta !== null && $prepared['streaming']) {
@@ -194,7 +214,7 @@ class OpenAiApi {
 			// Not again on a busy provider: text already streamed would come twice; the client may ask again.
 			['maxTools' => 0, 'retries' => 0]));
 		try {
-			$result = $tick !== null ? Waiting::during($tick, $work) : $work();
+			$result = Waiting::during($waiting, $work);
 		} catch (ApiError $e) {
 			throw $e;
 		} catch (\Throwable $e) {
@@ -203,13 +223,19 @@ class OpenAiApi {
 		$ok = $result['state'] === 'done';
 		/** @var Usage $used */
 		$used = $result['usage'];
-		$this->counters?->add($prepared['engine'], $ok, $used->toArray());
-		$this->usage?->add((string)$key['name'], $prepared['model'], $ok, microtime(true) - $started);
+		try {
+			$this->counters?->add($prepared['engine'], $ok, $used->toArray());
+			$this->usage?->add((string)$key['name'], $prepared['model'], $ok, microtime(true) - $started);
+		} catch (\Throwable) {
+			// The statistics never cost a client its answer.
+		}
 		if (!$ok) {
-			// The error word and who asked; never the messages or the key.
+			// The error word and who asked; never the messages, the key or a provider's own words (which may
+			// repeat the question: the engine's last error is on the administration page and in the metrics).
+			$error = (string)$result['error'];
 			$this->logger?->warning('AI bot: the OpenAI-compatible API failed', ['app' => Engines::APP, 'key' => $key['name'],
-				'model' => $prepared['model'], 'error' => (string)$result['error']]);
-			throw self::engineError((string)$result['error']);
+				'model' => $prepared['model'], 'error' => str_starts_with($error, 'provider:') ? 'provider' : $error]);
+			throw self::engineError($error);
 		}
 		$content = $prepared['schema'] !== null ? self::json($result['answer'], $prepared['schema']) : (string)$result['text'];
 		// Estimated numbers (a provider that reports none) are not given as the provider's.
@@ -366,6 +392,24 @@ class OpenAiApi {
 			return '{}';
 		}
 		return (string)json_encode($answer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+	}
+
+	/**
+	 * Whether the key may use the model: its list names it, its person exists and may sign in,
+	 * and a further bot limited to people answers that person (a subscription is one person's).
+	 */
+	private function may(array $key, string $model): bool {
+		if (!ApiKeys::allows($key, $model)) {
+			return false;
+		}
+		$user = (string)($key['user'] ?? '');
+		if ($user === '') {
+			return true;
+		}
+		if ($this->users !== null && $this->users->get($user)?->isEnabled() !== true) {
+			return false;
+		}
+		return !str_starts_with($model, 'bot/') || $this->bots->mayUse(substr($model, 4), $user);
 	}
 
 	private function exists(string $model): bool {

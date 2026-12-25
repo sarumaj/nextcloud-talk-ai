@@ -17,6 +17,7 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\IRequest;
+use Psr\Log\LoggerInterface;
 
 /**
  * The OpenAI-compatible API at /index.php/apps/talk_ai/v1/ (Ai\OpenAiApi): GET models and POST
@@ -27,12 +28,15 @@ use OCP\IRequest;
 class OpenAiController extends Controller {
 	/** Seconds between keep-alive comments while a streamed answer waits for its engine. */
 	private const KEEP_ALIVE = 15;
+	/** The largest request body (bytes): a few images and a long conversation. */
+	private const MAX_BODY = 32 * 1024 * 1024;
 
 	public function __construct(
 		string $appName,
 		IRequest $request,
 		private OpenAiApi $api,
 		private ApiKeys $keys,
+		private LoggerInterface $logger,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -45,6 +49,8 @@ class OpenAiController extends Controller {
 			return new JSONResponse($this->api->listFor($this->key()));
 		} catch (ApiError $e) {
 			return $this->error($e);
+		} catch (\Throwable $e) {
+			return $this->unexpected($e);
 		}
 	}
 
@@ -54,7 +60,11 @@ class OpenAiController extends Controller {
 	public function completions(): Response {
 		try {
 			$key = $this->key();
-			$body = json_decode($this->body(), true);
+			$raw = $this->body();
+			if (strlen($raw) > self::MAX_BODY) {
+				throw new ApiError(413, 'The request is larger than ' . (self::MAX_BODY >> 20) . ' MB.', 'invalid_request_error', 'request_too_large');
+			}
+			$body = json_decode($raw, true, 128);
 			if ($body === null) {
 				throw ApiError::bad('The body is not JSON.');
 			}
@@ -62,28 +72,39 @@ class OpenAiController extends Controller {
 			$slot = $this->api->acquire($key);
 		} catch (ApiError $e) {
 			return $this->error($e);
+		} catch (\Throwable $e) {
+			return $this->unexpected($e);
 		}
-		// A slot is released however the request ends: also when PHP stops at a client gone away.
-		register_shutdown_function(fn () => $this->api->release($slot));
+		// A slot is released once, however the request ends: also when PHP stops at a client gone away.
+		$released = false;
+		$release = function () use ($slot, &$released): void {
+			if (!$released) {
+				$released = true;
+				$this->api->release($slot);
+			}
+		};
+		register_shutdown_function($release);
 		// The engines' own timeouts end a turn; PHP's would cut a CLI that thinks for minutes.
 		set_time_limit(0);
 		$this->keys->touch($key);
 		$id = 'chatcmpl-' . bin2hex(random_bytes(12));
 		if (!$prepared['stream']) {
 			try {
-				return new JSONResponse(OpenAiApi::completion($id, $prepared['model'], $this->api->run($key, $prepared)));
+				return new JSONResponse(OpenAiApi::completion($id, $prepared['model'], $this->api->run($key, $prepared, slot: $slot)));
 			} catch (ApiError $e) {
 				return $this->error($e);
+			} catch (\Throwable $e) {
+				return $this->unexpected($e);
 			} finally {
-				$this->api->release($slot);
+				$release();
 			}
 		}
-		return new EventStreamResponse(function (callable $send) use ($key, $prepared, $id, $slot): void {
+		return new EventStreamResponse(function (callable $send) use ($key, $prepared, $id, $slot, $release): void {
 			$model = $prepared['model'];
 			$last = microtime(true);
-			$send(OpenAiApi::event(OpenAiApi::chunk($id, $model, ['role' => 'assistant', 'content' => ''])));
 			$sent = false;
 			try {
+				$send(OpenAiApi::event(OpenAiApi::chunk($id, $model, ['role' => 'assistant', 'content' => ''])));
 				$answer = $this->api->run($key, $prepared,
 					function (string $text) use ($send, $id, $model, &$sent, &$last): void {
 						if ($text !== '') {
@@ -97,7 +118,7 @@ class OpenAiController extends Controller {
 							$send(": keep-alive\n\n");
 							$last = microtime(true);
 						}
-					});
+					}, $slot);
 				if (!$sent && $answer['content'] !== '') {
 					$send(OpenAiApi::event(OpenAiApi::chunk($id, $model, ['content' => $answer['content']])));
 				}
@@ -109,7 +130,7 @@ class OpenAiController extends Controller {
 				// The status went out with the first chunk: the error comes as an event.
 				$send(OpenAiApi::event($e->body()));
 			} finally {
-				$this->api->release($slot);
+				$release();
 			}
 			$send(OpenAiApi::event('[DONE]'));
 		});
@@ -134,7 +155,13 @@ class OpenAiController extends Controller {
 
 	/** The request's body as it came (Nextcloud's parsed parameters lose JSON's types). */
 	protected function body(): string {
-		return (string)file_get_contents('php://input');
+		return (string)file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
+	}
+
+	/** Anything else as OpenAI's 500, its message in the server's log only. */
+	private function unexpected(\Throwable $e): JSONResponse {
+		$this->logger->error('AI bot: the OpenAI-compatible API failed unexpectedly', ['app' => $this->appName, 'exception' => $e]);
+		return $this->error(new ApiError(500, 'The server failed (see its log).', 'server_error', 'internal_error'));
 	}
 
 	private function error(ApiError $e): JSONResponse {

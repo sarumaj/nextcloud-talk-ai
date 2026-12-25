@@ -80,21 +80,27 @@ class Limits {
 			return ['error' => 'daily-limit', 'retry' => max(1, $this->oldest($now - 86400, $owner) + 86400 - $now + 1)];
 		}
 		$id = $this->open($owner, 'openai-api', $lease);
-		if ($concurrent > 0 && $this->count(userId: $owner, open: true, upTo: $id) > $concurrent) {
-			$this->delete($id);
-			return ['error' => 'concurrent', 'retry' => 5];
-		}
-		$server = $this->setting('ai_concurrent', 4);
-		$deadline = $now + max(0, $wait);
-		while ($server > 0 && $this->count(open: true, upTo: $id) > $server) {
-			if (time() >= $deadline) {
+		try {
+			if ($concurrent > 0 && $this->count(userId: $owner, open: true, upTo: $id) > $concurrent) {
 				$this->delete($id);
-				return ['error' => Errors::BUSY, 'retry' => 10];
+				return ['error' => 'concurrent', 'retry' => 5];
 			}
-			if ($tick !== null) {
-				$tick();
+			$server = $this->setting('ai_concurrent', 4);
+			$deadline = $now + max(0, $wait);
+			while ($server > 0 && $this->count(open: true, upTo: $id) > $server) {
+				if (time() >= $deadline) {
+					$this->delete($id);
+					return ['error' => Errors::BUSY, 'retry' => 10];
+				}
+				if ($tick !== null) {
+					$tick();
+				}
+				is_callable($this->pause) ? ($this->pause)(1) : sleep(1);
 			}
-			is_callable($this->pause) ? ($this->pause)(1) : sleep(1);
+		} catch (\Throwable $e) {
+			// The slot is the caller's only once it has it.
+			$this->delete($id);
+			throw $e;
 		}
 		return ['id' => $id];
 	}

@@ -8,22 +8,40 @@ namespace OCA\TalkAi\Ai;
 
 /** Enough of JSON Schema to tell a model what is wrong with its arguments or answer. */
 final class Schema {
+	/** How deep the check follows a schema (nesting, $ref, anyOf). */
+	private const DEPTH = 64;
+	/** How many values and subschemas one check visits at most (anyOf within anyOf grows fast). */
+	private const WORK = 100000;
+
+	private static int $work = 0;
+
 	/**
 	 * '' when the value fits, else where and why it does not. The basic check knows type, enum,
 	 * required, properties and items (tools' arguments); $full adds what a client's answer
-	 * schema (the OpenAI-compatible API) also uses: const, anyOf and oneOf (as "one of them
-	 * fits"), additionalProperties false, the bounds of numbers, strings and lists, and $ref
-	 * within the schema (#/$defs/…, #/definitions/…). Not pattern and format.
+	 * schema (the OpenAI-compatible API) also uses: const, anyOf (one fits) and oneOf (exactly
+	 * one fits), additionalProperties false, the bounds of numbers, strings and lists, and $ref
+	 * within the schema (#/$defs/…, #/definitions/…), within a budget of depth and work. Not
+	 * pattern and format.
 	 */
-	public static function check(mixed $value, array $schema, string $at = '$', bool $full = false, ?array $root = null): string {
+	public static function check(mixed $value, array $schema, string $at = '$', bool $full = false, ?array $root = null, int $depth = 0): string {
+		if ($root === null) {
+			self::$work = 0;
+		}
 		$root ??= $schema;
+		if (++self::$work > self::WORK) {
+			return $at . ': the schema takes too long to check';
+		}
+		// A client's schema may refer to itself ($ref, anyOf) without end: deeper than any answer needs is refused.
+		if ($depth > self::DEPTH) {
+			return $at . ': the schema nests deeper than ' . self::DEPTH . ' levels';
+		}
 		if ($full && is_string($schema['$ref'] ?? null)) {
 			$target = self::resolve($root, $schema['$ref']);
 			if ($target === null) {
 				return $at . ': the schema\'s $ref ' . $schema['$ref'] . ' is not in it';
 			}
 			// One level of indirection per step: a $ref to itself would never end.
-			return $target === $schema ? '' : self::check($value, $target, $at, true, $root);
+			return $target === $schema ? '' : self::check($value, $target, $at, true, $root, $depth + 1);
 		}
 		$types = (array)($schema['type'] ?? []);
 		if ($types !== [] && !array_filter($types, fn ($t) => self::is($value, (string)$t))) {
@@ -32,7 +50,7 @@ final class Schema {
 		if (isset($schema['enum']) && is_array($schema['enum']) && !in_array($value, $schema['enum'], true)) {
 			return $at . ' should be one of ' . json_encode($schema['enum'], JSON_UNESCAPED_UNICODE);
 		}
-		if ($full && ($fail = self::more($value, $schema, $at, $root)) !== '') {
+		if ($full && ($fail = self::more($value, $schema, $at, $root, $depth)) !== '') {
 			return $fail;
 		}
 		if (!is_array($value)) {
@@ -46,7 +64,7 @@ final class Schema {
 				}
 			}
 			foreach ((array)($schema['properties'] ?? []) as $key => $sub) {
-				if (array_key_exists($key, $value) && is_array($sub) && ($fail = self::check($value[$key], $sub, $at . '.' . $key, $full, $root)) !== '') {
+				if (array_key_exists($key, $value) && is_array($sub) && ($fail = self::check($value[$key], $sub, $at . '.' . $key, $full, $root, $depth + 1)) !== '') {
 					return $fail;
 				}
 			}
@@ -59,7 +77,7 @@ final class Schema {
 		}
 		if (array_is_list($value) && is_array($schema['items'] ?? null)) {
 			foreach ($value as $i => $item) {
-				if (($fail = self::check($item, $schema['items'], $at . '[' . $i . ']', $full, $root)) !== '') {
+				if (($fail = self::check($item, $schema['items'], $at . '[' . $i . ']', $full, $root, $depth + 1)) !== '') {
 					return $fail;
 				}
 			}
@@ -68,15 +86,19 @@ final class Schema {
 	}
 
 	/** The keywords of the full check besides the basic ones. */
-	private static function more(mixed $value, array $schema, string $at, array $root): string {
+	private static function more(mixed $value, array $schema, string $at, array $root, int $depth): string {
 		if (array_key_exists('const', $schema) && $value !== $schema['const']) {
 			return $at . ' should be ' . json_encode($schema['const'], JSON_UNESCAPED_UNICODE);
 		}
 		foreach (['anyOf', 'oneOf'] as $keyword) {
 			if (is_array($schema[$keyword] ?? null) && $schema[$keyword] !== []) {
-				$fails = array_map(fn ($sub) => is_array($sub) ? self::check($value, $sub, $at, true, $root) : '', $schema[$keyword]);
-				if (!in_array('', $fails, true)) {
+				$fails = array_values(array_map(fn ($sub) => is_array($sub) ? self::check($value, $sub, $at, true, $root, $depth + 1) : '', $schema[$keyword]));
+				$fitting = count(array_filter($fails, fn (string $f) => $f === ''));
+				if ($fitting === 0) {
 					return $at . ' fits none of the allowed forms (' . $fails[0] . ')';
+				}
+				if ($keyword === 'oneOf' && $fitting > 1) {
+					return $at . ' fits more than one of the forms of oneOf';
 				}
 			}
 		}
