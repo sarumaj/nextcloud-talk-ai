@@ -140,6 +140,10 @@ when that changes (within ten minutes, or at its next answer). For a fixed name:
 Whether the AI connection works, and when its sign-in or key runs out, is there for Prometheus
 (`occ talk_ai:metrics`, for every engine alike; [Monitoring](docs/admin.md#monitoring)).
 
+Other self-hosted apps can use the same engines through an OpenAI-compatible API (chat
+completions, off by default, a key per app, kept under Administration settings → AI in Talk;
+[OpenAI-compatible API](docs/admin.md#openai-compatible-api)).
+
 ### The document sandbox (optional)
 
 For demanding office files and images the bot can hand the work to a sandbox: the AI writes

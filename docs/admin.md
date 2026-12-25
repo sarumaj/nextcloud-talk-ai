@@ -454,7 +454,8 @@ scenarios*). The same keys work with `occ config:app:set talk_ai <key> --value �
   Document jobs keep nothing of their steps: no protocol, no page images; previews are
   removed (for good, not into the trash bin) when the job ends.
 - **Emergency stop**: conversations and people switched off; also
-  `occ talk_ai:stop all|room <token>|user <id>` and `occ talk_ai:start`.
+  `occ talk_ai:stop all|room <token>|user <id>` and `occ talk_ai:start`. Stopped for all, the
+  OpenAI-compatible API answers 503 as well.
 - **House styles**: templates, logo, colours and fonts per group, uploaded on the page
   (kept in the app's data, not in anyone's files).
 - **Debugging**: questions and answers in the log for some hours, masked; off by
@@ -568,6 +569,115 @@ Without it the route answers 404, and a wrong token is throttled as a wrong pass
 No provider says when a sign-in runs out, so the date is the administrator's: a token of
 `claude setup-token` holds a year from the day it was made. Enter it on the page or with
 `occ talk_ai:engine claude-cli --expires 2027-11-05`. The metrics hold no key, prompt or answer.
+
+## OpenAI-compatible API
+
+Other self-hosted apps (openGym's AI Coach, anything that speaks OpenAI's chat completions) can
+use the engines of AI in Talk through an OpenAI-compatible API, without knowing which provider
+answers or how (an API key, an OpenAI-compatible server or a CLI on a subscription). It is off
+by default; switched off, its routes answer 404. While the bot's emergency stop for everyone is
+on (`occ talk_ai:stop all`), every request with a valid key answers 503 (`service_unavailable`,
+`Retry-After: 300`) until `occ talk_ai:start`; a request already running finishes.
+
+The switch and the keys are under **Administration settings → AI in Talk → OpenAI-compatible
+API**: the keys with their models, limits, user, creation and last use; models and limits change
+as they are edited (saved at once); *Create key* shows the new key once, with a button to copy
+it; *Revoke* ends a key at once. The same from the command line:
+
+```bash
+occ config:app:set talk_ai openai_api --value yes
+occ talk_ai:api-key create opengym --models=engine/anthropic \
+  --rate-per-minute=10 --daily=500 --concurrent=2
+occ talk_ai:api-key            # the keys, their models, limits, last use; the models there are
+occ talk_ai:api-key revoke opengym
+```
+
+The key (`tai_…`) is printed once: AI in Talk keeps only an HMAC of it (with the instance's
+secret) and compares in constant time. A wrong key answers 401 and counts against the caller's
+address as a wrong password does.
+
+**Base URL:** `https://<your Nextcloud>/index.php/apps/talk_ai/v1` (with pretty URLs also without
+`/index.php`). The key goes as `Authorization: Bearer <key>`; no Nextcloud login, no CSRF token.
+
+| Model id        | Answers with                                                              |
+| --------------- | ------------------------------------------------------------------------- |
+| `talk-ai`       | the bot: the chosen engine and its fallback chain                         |
+| `bot/<id>`      | a further bot (`occ talk_ai:bot`): its engine, model and fallback         |
+| `engine/<name>` | one engine alone (`engine/anthropic`, `engine/claude-cli` …), no fallback |
+
+`--models` names the ids a key may use (`*`: all); `GET /v1/models` lists only those. The limits
+per key: requests per minute (`--rate-per-minute`, 10), per 24 hours (`--daily`, 500) and at
+once (`--concurrent`, 2: a CLI engine takes a minute or more per answer); 0 switches one off. Over
+a limit the answer is 429 with `Retry-After`. Each request also takes one of the questions at
+once on the server (`ai_concurrent`, shared with Talk), waiting up to 20 seconds, else 503. The
+per-person rate (`ai_rate_per_minute`) and the access groups apply to people in Talk, not to keys.
+
+```bash
+curl -s https://cloud.example.com/index.php/apps/talk_ai/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  -d '{"model": "engine/anthropic", "response_format": {"type": "json_object"},
+       "messages": [{"role": "user", "content": "Three warm-up exercises, as JSON?"}]}'
+```
+
+What a request may hold:
+
+- **Messages:** `system` and `developer` (together the system prompt; the bot's own prompt and
+  tools are not used), `user` and `assistant`; content as a string or text parts. Images as
+  `image_url` parts with `data:` URLs only (PNG, JPEG, GIF, WebP, 5 MB each), where the engine
+  takes images; else 400. The server fetches no URL a client names.
+- **`response_format`:** `json_object` or `json_schema`: natively where the engine has structured
+  output (Anthropic, Gemini, OpenAI-compatible with *structured*, Claude Code's `--json-schema`),
+  else asked for in the prompt. Either way the answer is checked against the schema (type, enum,
+  required, properties, items, const, anyOf/oneOf, additionalProperties false, number, string and
+  list bounds, `$ref` within the schema; not `pattern` or `format`), and the model is asked once
+  more with what did not fit; a second miss is 502 `invalid_model_output`.
+- **`max_tokens` / `max_completion_tokens`** go to the engines over HTTP; **`temperature`** to
+  Gemini and OpenAI-compatible servers other than api.openai.com (whose reasoning models refuse
+  it); the CLI engines take neither. Other parameters are ignored.
+- **`stream: true`:** server-sent events in OpenAI's chunk format, ending with `data: [DONE]`
+  (`stream_options.include_usage` adds the usage chunk). Text comes as the engine writes it,
+  except for a JSON answer, which comes whole once checked. An error after the first chunk comes
+  as an event `{"error": …}`; an engine that fails after it streamed text is not followed by its
+  fallback (the answers would run together).
+- **Not supported:** `tools`, `functions` and `tool` messages (400), `n` other than 1.
+- **Usage:** the provider's token counts where it reports them, else zeros.
+
+Errors are OpenAI's `{"error": {"message", "type", "code", "param"}}`: 400 a bad request, 401 a
+wrong key, 403 a model the key may not use, 404 an unknown model, 429 a key's limit or the
+provider's rate limit, 502 a failed engine or an answer that did not fit the schema, 503 an
+engine not ready, the server busy or the emergency stop, 504 an engine that took too long. What
+a provider or CLI said stays out of the answer and the log line (key name, model and error word;
+never messages or keys); the engine's last error is on the administration page and in the metrics.
+
+**Timeouts:** an answer runs in the request, as long as the engine takes (each engine's own
+timeout, 600 seconds by default per turn; a repaired JSON answer takes two; a fallback chain
+one per engine); PHP's `max_execution_time` is lifted for it. The web server and any proxy
+in front must let a request run that long: PHP-FPM's `request_terminate_timeout`, nginx's
+`fastcgi_read_timeout` / `proxy_read_timeout`, Apache's `Timeout`. A streamed request sends a
+keep-alive comment every 15 seconds while the engine thinks, which keeps a proxy's read
+timeout from ending it; a request without streaming is silent until the answer, so prefer
+streaming for CLI engines. A client that goes away ends a streamed request and its CLI process.
+
+**Monitoring:** `talk_ai_api_requests_total`, `talk_ai_api_failures_total` and
+`talk_ai_api_duration_seconds_total` per key and model in the metrics (Monitoring, above), and
+the questions in the use per day and engine.
+
+**Subscriptions:** a CLI engine on a personal subscription (Claude, ChatGPT, Gemini plans)
+answering other apps through this API may conflict with the provider's terms; metered API-key
+engines do not. Give each key only the models it should use.
+
+**For a person (planned):** `--user=<uid>` binds a key to a Nextcloud user; it is recorded and
+the requests run for that person (`Engines::person()`). A per-person sign-in (each person's own
+CLI home, signed in by them in their personal settings) is planned: the seam is
+`Ai\PersonalCredentials`, whose settings replace an engine's shared ones for that person. Until
+then every key uses the engines' shared sign-ins.
+
+### openGym
+
+In openGym: *Admin dashboard → AI Coach*, provider *OpenAI-compatible endpoint*, base URL
+`https://<your Nextcloud>/index.php/apps/talk_ai/v1`, the key from `occ talk_ai:api-key create
+opengym --models=…`, and as the model one of the key's ids (e.g. `engine/anthropic`). openGym asks
+for JSON answers and checks them itself.
 
 ## Logs and troubleshooting
 

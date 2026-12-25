@@ -72,7 +72,8 @@ final class Gemini implements Engine {
 		if ($request->answerSchema !== null && !$schema) {
 			$system = trim($system . "\n\n" . TextProtocol::instructions([], $request->answerSchema));
 		}
-		$body = ['contents' => $this->contents($request->messages), 'generationConfig' => ['maxOutputTokens' => $request->maxOutputTokens]];
+		$body = ['contents' => $this->contents($request->messages), 'generationConfig' => ['maxOutputTokens' => $request->maxOutputTokens]
+			+ ($request->temperature !== null ? ['temperature' => $request->temperature] : [])];
 		if (trim($system) !== '') {
 			$body['systemInstruction'] = ['parts' => [['text' => $system]]];
 		}

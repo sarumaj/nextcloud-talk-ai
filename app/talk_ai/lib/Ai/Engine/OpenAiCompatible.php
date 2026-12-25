@@ -77,6 +77,10 @@ final class OpenAiCompatible implements Engine {
 			// OpenAI's newer models take only max_completion_tokens; the other servers know max_tokens.
 			($this->host === 'api.openai.com' ? 'max_completion_tokens' : 'max_tokens') => $request->maxOutputTokens,
 		];
+		// OpenAI's reasoning models refuse a temperature; the other servers take one.
+		if ($request->temperature !== null && $this->host !== 'api.openai.com') {
+			$body['temperature'] = $request->temperature;
+		}
 		if ($native && $request->tools !== []) {
 			$body['tools'] = array_values(array_map(fn (string $name, array $t) => ['type' => 'function', 'function' => [
 				'name' => $name, 'description' => $t['description'], 'parameters' => Schema::object($t['input']),

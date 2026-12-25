@@ -5,7 +5,8 @@
 # dawid/ci-actions installed or upgraded it there (CI's job server): what the
 # administrator and the other apps get without an AI connection. The bot is
 # registered with Talk once, the administration page and the OCS status answer, the
-# metrics need their token (404 without one, 401 for a wrong one) and the occ
+# metrics need their token (404 without one, 401 for a wrong one), the OpenAI-compatible API
+# its switch and a key and stops with the emergency stop, and the occ
 # commands run. The action passes OCC, NEXTCLOUD_URL, NEXTCLOUD_USER and
 # NEXTCLOUD_PASSWORD.
 #   tests/server/check.sh
@@ -69,3 +70,24 @@ code=0
 jq -e 'any(.[]; .name == "AI connection" and .ok == false)' "$body" >/dev/null \
   || { echo "::error::occ talk_ai:check does not report the missing AI connection: $(head -c 500 "$body")"; exit 1; }
 echo "OK: occ talk_ai:check reports the missing AI connection"
+
+# The OpenAI-compatible API: 404 while off, 401 for a wrong key, a key of occ lists the models
+# (none without an AI connection) and an unknown model is 404 in OpenAI's error form.
+api="$NEXTCLOUD_URL/index.php/apps/talk_ai/v1"
+expect 404 -H 'Authorization: Bearer wrong' "$api/models"
+"$OCC" config:app:set talk_ai openai_api --value yes >/dev/null
+key="$("$OCC" talk_ai:api-key create ci --models='*' --json | jq -r .key)"
+SETTLE=1 expect 401 -H 'Authorization: Bearer wrong' "$api/models"
+expect 200 -H "Authorization: Bearer $key" "$api/models"
+jq -e '.object == "list" and (.data | type == "array")' "$body" >/dev/null || { echo "::error::/v1/models is no list: $(head -c 500 "$body")"; exit 1; }
+expect 404 -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
+  -d '{"model":"none","messages":[{"role":"user","content":"hi"}]}' "$api/chat/completions"
+contains '"model_not_found"'
+# The emergency stop for everyone holds the API too (503), until the bot is started again.
+"$OCC" talk_ai:stop all >/dev/null
+SETTLE=1 expect 503 -H "Authorization: Bearer $key" "$api/models"
+contains '"service_unavailable"'
+"$OCC" talk_ai:start all >/dev/null
+SETTLE=1 expect 200 -H "Authorization: Bearer $key" "$api/models"
+"$OCC" talk_ai:api-key revoke ci >/dev/null
+SETTLE=1 expect 401 -H "Authorization: Bearer $key" "$api/models"

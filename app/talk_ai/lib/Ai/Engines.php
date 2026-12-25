@@ -32,6 +32,11 @@ class Engines {
 	 */
 	private static ?array $steered = null;
 
+	/** The person a request runs for, where their own sign-in may answer (PersonalCredentials); null: none. */
+	private static ?string $person = null;
+
+	private static ?PersonalCredentials $personal = null;
+
 	/** @var array<string, Engine> */
 	private array $built = [];
 	private ?Engine $fixed = null;
@@ -52,6 +57,19 @@ class Engines {
 	/** @param array{engine: string, model: string, fallback: list<string>}|null $choice null: the administrator's choice again */
 	public static function steer(?array $choice): void {
 		self::$steered = $choice;
+	}
+
+	/**
+	 * The requests from now on run for this person (an API key bound to a user): an engine with a
+	 * personal sign-in for them (PersonalCredentials) answers with it. null: no person.
+	 */
+	public static function person(?string $userId): void {
+		self::$person = $userId !== '' ? $userId : null;
+	}
+
+	/** Where personal sign-ins come from (none yet: the seam for per-person CLI homes). */
+	public static function personalCredentials(?PersonalCredentials $personal): void {
+		self::$personal = $personal;
 	}
 
 	/** @return list<array{engine: string, model: string, fallback: list<string>}> the further bots' choices (for monitoring) */
@@ -136,7 +154,7 @@ class Engines {
 	}
 
 	private function one(string $name, ?string $model): Engine {
-		return $this->built[$name . '|' . $model] ??= $this->watch !== null
+		return $this->built[$name . '|' . $model . '|' . (self::$person ?? '')] ??= $this->watch !== null
 			? new Engine\Watched($name, $this->build($name, $model), $this->watch)
 			: $this->build($name, $model);
 	}
@@ -146,6 +164,10 @@ class Engines {
 		$settings = ($this->config ??= Server::get(Config::class))->engine($name);
 		if ($model !== null && $model !== '') {
 			$settings['model'] = $model;
+		}
+		$own = self::$person !== null ? self::$personal?->settings($name, self::$person) : null;
+		if ($own !== null) {
+			$settings = array_replace($settings, $own);
 		}
 		return match ($name) {
 			'anthropic', 'gemini', 'openai' => $this->overHttp(self::HTTP[$name], $settings),

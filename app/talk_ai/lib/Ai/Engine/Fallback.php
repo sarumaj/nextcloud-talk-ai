@@ -43,12 +43,20 @@ final class Fallback implements Engine {
 			return $this->wrap($session['fallback'], $this->engines[$session['fallback']]->turn($request->with($request->messages, $session['inner'])));
 		}
 		$turn = Turn::failed(Errors::NOT_READY);
+		// Text already streamed is the reader's: the next engine's answer would follow it, not replace it.
+		$streamed = false;
+		$onDelta = $request->onDelta;
+		$watched = $onDelta === null ? $request : new Request($request->system, $request->messages, $request->tools, $request->search,
+			$request->answerSchema, $request->thinking, $request->maxOutputTokens, function (string $text) use ($onDelta, &$streamed): void {
+				$streamed = $streamed || $text !== '';
+				$onDelta($text);
+			}, $request->cache, $request->session, $request->temperature);
 		foreach ($this->engines as $name => $engine) {
 			if (!$engine->status()->ready) {
 				continue;
 			}
-			$turn = $engine->turn($request->with($request->messages, null));
-			if ($turn->ok() || !Errors::passOn($turn->error)) {
+			$turn = $engine->turn($watched->with($request->messages, null));
+			if ($turn->ok() || !Errors::passOn($turn->error) || $streamed) {
 				return $this->wrap($name, $turn);
 			}
 		}

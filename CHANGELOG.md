@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Added
+
+- **api:** an OpenAI-compatible API for other apps (`/index.php/apps/talk_ai/v1`: `GET /models`,
+  `POST /chat/completions`, streamed or not), off by default (`openai_api`): the bot, each
+  further bot and each engine as a model, whatever provider is behind it. Keys per client app
+  with `occ talk_ai:api-key` (allowed models, requests per minute, per day and at once, optionally
+  a Nextcloud user), stored as an HMAC; JSON answers (`response_format` `json_object` and
+  `json_schema`) natively where the engine has structured output, else asked for, checked against
+  the schema and asked for once more; keep-alive comments while a streamed answer waits; requests,
+  failures and time per key and model in the metrics. No tool calls. The switch and the keys
+  are also on the administration page (create with the key shown once and a copy button, models
+  and limits edited in place, revoke); the emergency stop (`occ talk_ai:stop all`) makes the API
+  answer 503 until the bot is started again.
+
+### Changed
+
+- **engines:** `claude-cli` gets the system prompt as a file (`--system-prompt-file`) wherever its
+  version takes one, not as an argument the process list shows; a fallback chain no longer hands
+  a question to the next engine once the first one has streamed text of its answer.
+
 ## 1.6.0 - 2026-12-21
 
 ### Added

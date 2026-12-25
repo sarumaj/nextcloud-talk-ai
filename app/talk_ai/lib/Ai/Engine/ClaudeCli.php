@@ -12,6 +12,7 @@ use OCA\TalkAi\Ai\Status;
 use OCA\TalkAi\Ai\TextProtocol;
 use OCA\TalkAi\Ai\Turn;
 use OCA\TalkAi\Ai\Usage;
+use OCA\TalkAi\Ai\Waiting;
 
 /**
  * Claude Code on the server, for a subscription instead of an API key. It runs
@@ -132,8 +133,9 @@ final class ClaudeCli implements CliEngine {
 		$search = $request->search && $this->searchOn();
 		$argv = [$this->binary(), '--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--no-session-persistence',
 			'--tools', $search ? 'WebSearch,WebFetch' : ''];
-		// The argument list takes about 128 kB per argument; a longer prompt goes as a file where the CLI takes one.
-		if (strlen($system) > 100000 && str_contains($this->helpText(), 'system-prompt-file')) {
+		// As a file where the CLI takes one: an argument is visible in the process list (the OpenAI-compatible
+		// API's clients write the system prompt) and takes about 128 kB at most.
+		if (str_contains($this->helpText(), 'system-prompt-file')) {
 			file_put_contents($dir . '/system.txt', $system);
 			array_push($argv, '--system-prompt-file', $dir . '/system.txt');
 		} else {
@@ -213,6 +215,7 @@ final class ClaudeCli implements CliEngine {
 			}
 			$write = $except = null;
 			$ready = @stream_select($read, $write, $except, 0, 200000);
+			Waiting::tick();
 			if ($ready === false) {
 				return Turn::failed(Errors::provider('the command line tool stopped'), $usage);
 			}
