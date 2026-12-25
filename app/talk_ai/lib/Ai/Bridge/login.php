@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+namespace OCA\TalkAi\Ai\Bridge;
+
+use OCA\TalkAi\Ai\TerminalText;
+
 /*
  * A person's sign-in to a command line model (Ai\PersonalLogins), run apart from the web
  * request that started it: the request ends at once, the sign-in takes minutes (the person
  * opens a URL, signs in, pastes a code back). It needs no Nextcloud, and it talks to the app
  * through files in its directory, which only the app and this script write:
  *
- *   spec.json    what to run: {argv, env, home, signIn, pty, input, timeout}
+ *   spec.json    what to run: {argv, env, home, signIn, pty, input, answers, timeout}; answers: the
+ *                keys to press once when the screen (as plain text, TerminalText) matches a pattern
  *   state.json   written here: {state: running|signed-in|failed|expired|cancelled, pid, started,
  *                deadline, updated (a heartbeat every second), exit}
  *   output.log   what the CLI prints (at most OUTPUT bytes): the app finds the URL or code in it
@@ -24,6 +29,8 @@ declare(strict_types=1);
  *
  *   php login.php <directory>
  */
+
+require_once dirname(__DIR__) . '/TerminalText.php';
 
 const OUTPUT = 262144;
 const GRACE = 2.0;
@@ -106,6 +113,9 @@ $stop = function (string $final, bool $report = true) use (&$proc, &$pipes, $wri
 };
 
 $written = 0;
+$raw = '';
+/** @var list<array{screen: string, keys: string}> $answers */
+$answers = array_values(array_filter((array)($spec['answers'] ?? []), fn ($a) => is_array($a) && is_string($a['screen'] ?? null) && is_string($a['keys'] ?? null)));
 $seen = null;
 $beat = 0.0;
 $signIn = $home . '/' . (string)($spec['signIn'] ?? '');
@@ -119,6 +129,15 @@ while (true) {
 		$chunk = substr($chunk, 0, OUTPUT - $written);
 		@file_put_contents($dir . '/output.log', $chunk, FILE_APPEND);
 		$written += strlen($chunk);
+		$raw .= $chunk;
+		// A menu on the way (agy's "Select login method"): its choice, once, when it shows.
+		$screen = TerminalText::plain($raw);
+		foreach ($answers as $i => $answer) {
+			if (@preg_match($answer['screen'], $screen) === 1) {
+				@fwrite($pipes[0], $answer['keys']);
+				unset($answers[$i]);
+			}
+		}
 	}
 	if (is_file($dir . '/cancel')) {
 		$stop('cancelled');

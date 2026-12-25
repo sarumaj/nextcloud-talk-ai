@@ -199,9 +199,14 @@ class PersonalLoginsTest extends TestCase {
 		$started = $logins->start('anna', 'antigravity-cli');
 		$this->assertContains($started['state'], ['starting', 'waiting']);
 		$waiting = $this->until('anna', fn (array $s) => $s['state'] === 'waiting');
-		$this->assertStringStartsWith('https://accounts.google.com/o/oauth2/v2/auth?client_id=fake.apps&scope=openid%20email&state=', $waiting['url']);
+		$this->assertStringStartsWith('https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=fake.apps&', $waiting['url']);
+		$this->assertStringEndsWith('&scope=openid%20email&state=' . substr($waiting['url'], (int)strrpos($waiting['url'], '=') + 1), $waiting['url']);
+		$this->assertDoesNotMatchRegularExpression('/\s|\x1b|Click/', $waiting['url'], 'the link alone, not its text');
 		$this->assertStringNotContainsString('evil', $waiting['url'], 'only a URL on the provider\'s host');
 		$this->assertTrue($waiting['input']);
+		$home = $this->homes()->personDir('anna') . '/antigravity-cli';
+		$this->assertFileExists($home . '/.gemini/antigravity-cli/installation_id');
+		$this->assertFalse($this->homes()->signedIn('anna', 'antigravity-cli'), 'agy\'s files before the sign-in are no sign-in');
 		$this->assertGreaterThan(time(), $waiting['deadline']);
 		$again = $logins->start('anna', 'antigravity-cli');
 		$this->assertSame($waiting['url'], $again['url'], 'a second start gives the sign-in already running');
@@ -231,7 +236,10 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertDirectoryDoesNotExist($person . '/login', 'the attempt leaves nothing behind');
 		$this->assertSame(['home' => $person . '/antigravity-cli'], $this->homes()->settings('antigravity-cli', 'anna'));
 
-		$log = json_decode((string)file($person . '/fake-login.log')[0], true);
+		$lines = array_map(fn (string $l) => json_decode($l, true), file($person . '/fake-login.log') ?: []);
+		$this->assertContains(['menu' => 'Google OAuth'], $lines, 'the runner chose Google OAuth in the menu, once');
+		$this->assertCount(2, $lines);
+		$log = $lines[0];
 		$this->assertTrue($log['tty'], 'the CLI had a terminal');
 		$this->assertSame($person . '/antigravity-cli', $log['cwd']);
 		$this->assertSame([], array_diff($log['env'], ['HOME', 'PATH', 'LANG', 'AGY_CLI_DISABLE_AUTO_UPDATE', 'TERM', 'NO_COLOR', 'PWD', 'SHLVL', '_']),
@@ -301,7 +309,11 @@ class PersonalLoginsTest extends TestCase {
 
 	public function testCleanEndsStuckAttemptsAndTakesAbandonedHomes(): void {
 		$signed = $this->signIn('anna');
-		$this->homes()->prepare('ben', 'antigravity-cli');
+		$ben = $this->homes()->prepare('ben', 'antigravity-cli');
+		// What agy writes before any sign-in is no sign-in: the home still goes.
+		mkdir($ben . '/.gemini/antigravity-cli', 0700, true);
+		file_put_contents($ben . '/.gemini/antigravity-cli/installation_id', 'x');
+		file_put_contents($ben . '/.gemini/antigravity-cli/state.db', 'x');
 		$carl = $this->homes()->preparePerson('carl');
 		mkdir($carl . '/login', 0700);
 		file_put_contents($carl . '/login/spec.json', json_encode(['engine' => 'antigravity-cli']));

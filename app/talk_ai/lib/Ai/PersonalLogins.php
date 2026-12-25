@@ -83,7 +83,8 @@ class PersonalLogins {
 			$def = PersonalHomes::ENGINES[$engine];
 			$env = ['HOME' => $home, 'PATH' => (string)($settings['path'] ?? '/usr/local/bin:/usr/bin:/bin'), 'LANG' => 'C.UTF-8'] + $def['env'];
 			file_put_contents($dir . '/spec.json', json_encode(['engine' => $engine, 'argv' => [$binary, ...$def['login']], 'env' => $env, 'home' => $home,
-				'signIn' => $def['signIn'], 'pty' => $def['pty'], 'input' => $def['input'], 'timeout' => self::TIMEOUT], JSON_UNESCAPED_SLASHES));
+				'signIn' => $def['signIn'], 'pty' => $def['pty'], 'input' => $def['input'], 'answers' => $def['answers'], 'timeout' => self::TIMEOUT],
+				JSON_UNESCAPED_SLASHES));
 			$this->spawn($php, $dir);
 			return $this->status($userId, $engine);
 		});
@@ -130,9 +131,11 @@ class PersonalLogins {
 				return ['state' => 'failed', 'reason' => 'stopped'] + $out;
 			}
 			$found = self::found($dir, $def);
+			// Waiting for the person once the CLI shows its URL (or code) and, where a code is pasted back, asks for it.
+			$asks = self::asks($dir, $def);
 			// A code handed over is being checked for a while; a CLI that refused it asks again.
 			$checking = is_file($dir . '/submitted') && (int)@filemtime($dir . '/submitted') > time() - self::CHECKING;
-			return ['state' => $checking ? 'checking' : ($found['url'] !== '' || $found['code'] !== '' ? 'waiting' : 'starting'),
+			return ['state' => $checking ? 'checking' : (($found['url'] !== '' || $found['code'] !== '') && $asks ? 'waiting' : 'starting'),
 				'url' => $found['url'], 'code' => $found['code'], 'input' => $def['input'], 'deadline' => (int)($state['deadline'] ?? 0)] + $out;
 		}
 		$final = (string)$state['state'];
@@ -309,6 +312,12 @@ class PersonalLogins {
 		return ['url' => end($urls[0]) ?: '', 'code' => $code];
 	}
 
+	/** Whether the CLI asks for the code to be pasted (always, for a CLI that takes none). */
+	private static function asks(string $dir, array $def): bool {
+		$prompt = $def['prompt'] ?? null;
+		return !is_string($prompt) || preg_match($prompt, self::output($dir)) === 1;
+	}
+
 	/** The account the CLI named on signing in, or ''. */
 	private static function account(string $dir, array $def): string {
 		if (($def['account'] ?? null) === null || preg_match_all((string)$def['account'], self::output($dir), $m) < 1) {
@@ -317,15 +326,10 @@ class PersonalLogins {
 		return mb_substr((string)end($m[1]), 0, 200);
 	}
 
-	/**
-	 * What the CLI printed, as plain text: the targets of terminal hyperlinks (OSC 8) kept on lines
-	 * of their own, other escape sequences and carriage returns taken out.
-	 */
+	/** What the CLI printed, as plain text (TerminalText). */
 	public static function output(string $dir): string {
 		$raw = is_link($dir . '/output.log') ? '' : (string)@file_get_contents($dir . '/output.log', false, null, 0, 262144);
-		$raw = (string)preg_replace('/\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]*)(?:\x07|\x1b\\\\)/', "\n$1\n", $raw);
-		$raw = (string)preg_replace('/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b\[[0-?]*[ -\/]*[@-~]|\x1b[@-Z\\\\-_]/', '', $raw);
-		return str_replace("\r", "\n", $raw);
+		return TerminalText::plain($raw);
 	}
 
 	/** The CLI's binary from the engine's settings (a name looked up in its PATH), or '' when there is none to run. */

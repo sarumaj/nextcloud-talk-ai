@@ -221,8 +221,10 @@ none of them.
 
 **Signing in:** *Sign in with your Google account* starts the CLI's own sign-in in the person's
 home, apart from the web request (`lib/Ai/Bridge/login.php`, with PHP's command line, in a
-terminal of its own): `agy` prints a URL on `accounts.google.com`, which the page shows; the
-person signs in there and pastes the code back, which goes to the CLI; once its sign-in file is
+terminal of its own): `agy` first offers a menu of login methods, where the runner chooses
+*Google OAuth*; then it prints a URL on `accounts.google.com` and asks for the authorization
+code. The page shows the URL; the person signs in there and pastes the code back, which goes to
+the CLI; once its sign-in file is
 in the home the page says "Signed in as …" (the account where the CLI names it). Only that URL,
 a device code and the account are taken from what the CLI prints. One sign-in per person at a
 time, ten minutes at most; starts (10) and codes (30) per ten minutes and person are limited.

@@ -6,34 +6,70 @@ declare(strict_types=1);
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /*
- * The Antigravity CLI's sign-in as the tests need it (PersonalLoginsTest): started alone, it
- * prints a coloured screen with the sign-in URL and asks for the authorization code, as `agy`
- * does on a terminal. The code "good-code" (or a URL with code=good-code) writes its sign-in
- * file into $HOME and names the account; then it stays open, as the real one does, until it is
- * stopped. Another code is refused and asked for again. What it does is set by
- * <root>/fake-login.json next to the people's directories: {"mode": "ok" | "exit" | "quiet"}
- * (exit: ends with an error after the URL; quiet: prints nothing). It logs its environment's
- * names and whether it has a terminal to $HOME/../fake-login.log.
+ * The Antigravity CLI's sign-in as the tests need it (PersonalLoginsTest), with the screens the
+ * real `agy` shows when started alone without a sign-in (recorded 2026-12-25 on a 4000-column
+ * terminal; the escape sequences as it writes them):
+ *
+ *   1. terminal queries, the logo, "Welcome to the Antigravity CLI. You are currently not signed
+ *      in." and the menu "Select login method:" with the cursor on "> 1. Google OAuth"; Enter
+ *      chooses it (anything else is ignored: the menu stays);
+ *   2. "Your browser should open automatically. If not:", the URL as an OSC 8 link on one line,
+ *      a box with a second link "Click here to authenticate", and "If you aren't automatically
+ *      redirected, paste the authorization code below:" over a text field.
+ *
+ * Before the sign-in it writes what the real one writes into $HOME (.gemini/config/…, the
+ * state and installation id in .gemini/antigravity-cli/), none of which is a sign-in. The code
+ * "good-code" (or a URL with code=good-code) writes the OAuth token and names the account; then
+ * it stays open, as the real one does, until stopped. Another code is refused and asked for
+ * again. <root>/fake-login.json beside the people's directories sets the mode: {"mode": "ok" |
+ * "exit" | "quiet"} (exit: ends with an error at the menu; quiet: prints nothing). It logs its
+ * environment's names, whether it has a terminal and the menu choice to $HOME/../fake-login.log.
  */
 
 $home = (string)getenv('HOME');
 $control = json_decode((string)@file_get_contents(dirname($home, 2) . '/fake-login.json'), true) ?: [];
-file_put_contents(dirname($home) . '/fake-login.log', json_encode(['env' => array_keys(getenv()), 'tty' => posix_isatty(STDIN),
-	'cwd' => getcwd(), 'argv' => array_slice($_SERVER['argv'], 1)]) . "\n", FILE_APPEND);
+$log = fn (array $entry) => file_put_contents(dirname($home) . '/fake-login.log', json_encode($entry) . "\n", FILE_APPEND);
+$log(['env' => array_keys(getenv()), 'tty' => posix_isatty(STDIN), 'cwd' => getcwd(), 'argv' => array_slice($_SERVER['argv'], 1)]);
 $mode = (string)($control['mode'] ?? 'ok');
 if ($mode === 'quiet') {
 	sleep(600);
 	exit(0);
 }
-echo "\e[1mAntigravity CLI\e[0m\r\n\r\nOpen this URL in your local browser to sign in:\r\n";
-echo "  \e[4mhttps://accounts.google.com/o/oauth2/v2/auth?client_id=fake.apps&scope=openid%20email&state=" . getmypid() . "\e[0m\r\n";
-echo "  and not this one: https://evil.example/phish\r\n";
+@mkdir($home . '/.gemini/config', 0700, true);
+@mkdir($home . '/.gemini/antigravity-cli', 0700, true);
+file_put_contents($home . '/.gemini/config/settings.json', '{}');
+file_put_contents($home . '/.gemini/antigravity-cli/installation_id', 'fake-installation');
+file_put_contents($home . '/.gemini/antigravity-cli/state.db', 'state');
+
+$url = 'https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=fake.apps&code_challenge=abc&code_challenge_method=S256'
+	. '&prompt=consent&redirect_uri=https%3A%2F%2Fexample.invalid%2Fcallback&response_type=code&scope=openid%20email&state=' . getmypid();
+$bar = str_repeat("\u{2500}", 40);
+echo "\e]11;?\x07\e[>c\e[>q\e[c\e[?2026\$p\e[?2027\$p\e]7501;?\x07\e]11;?\x07\e[>4m\e[?1049h\e[?25l\e[?5W\e[?2004h\e[>4;2m\e[>5u\e[?u\e[H\e[2J";
+echo "\e[6G\u{2584}\u{2580}\u{2580}\u{2584}\n\e[5G\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\r\n\r\n";
+echo " Welcome to the Antigravity CLI. You are currently not signed in.\r\n\r\n Select login method:\r\n > 1. Google OAuth\n\e[4G2. Use a Google Cloud project\n\n";
+echo "\e[4G\e[1m\u{2191}/\u{2193}\e[m Navigate \u{b7} \e[1menter\e[m Select";
 if ($mode === 'exit') {
 	fwrite(STDERR, "failed to start the sign-in\n");
 	exit(3);
 }
 while (true) {
-	echo "Then paste the authorization code, or the full URL of the page you land on, and press Enter: ";
+	$line = fgets(STDIN);
+	if ($line === false) {
+		exit(1);
+	}
+	if (trim($line) === '') {
+		$log(['menu' => 'Google OAuth']);
+		break;
+	}
+}
+echo "\e[H\e[2J\e[8;2HYour browser should open automatically. If not:\e[K\n\n";
+echo "\e[2G\e[4m\e]8;id=jkba916fb582dfbe38;" . $url . "\n\e[K\n";
+echo " Copy and paste the URL or click on the link below:\r\n " . $bar . "\r\n";
+echo " \e[1;4m\e]8;id=jkad64e9a3a26c7a2a;" . $url . " \e[1mClick\e[22m \e[1mhere\e[22m \e[1mto\e[22m \e[1mauthenticate\e[m\e]8;;\x07\e[K\r\n " . $bar . "\r\n\n";
+echo " And not this one: https://evil.example/phish\r\n";
+echo " If you aren't automatically redirected, paste the authorization code below:\r\n\r\n";
+echo " \e[7ma\e[muthorization code...\e[22;3H\e[1mshift+up/down\e[m Navigate";
+while (true) {
 	$line = fgets(STDIN);
 	if ($line === false) {
 		exit(1);
@@ -42,11 +78,10 @@ while (true) {
 	if ($line === 'good-code' || str_contains($line, 'code=good-code')) {
 		break;
 	}
-	echo "\r\nInvalid code. Please paste the authorization code shown in your browser.\r\n";
+	echo "\r\nInvalid callback URL. Please paste the authorization code shown in your browser.\r\n";
 }
-@mkdir($home . '/.gemini/antigravity-cli', 0700, true);
 file_put_contents($home . '/.gemini/antigravity-cli/antigravity-oauth-token', '{"access_token":"secret-token"}');
-echo "\r\n\e[32m✓\e[0m Signed in as anna@example.com\r\n";
+echo "\r\n\e[32m\u{2713}\e[0m Signed in as anna@example.com\r\n";
 while (true) {
 	sleep(1);
 }

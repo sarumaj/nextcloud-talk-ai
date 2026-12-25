@@ -38,25 +38,36 @@ class PersonalHomes implements PersonalCredentials {
 	 * The engines with personal sign-ins, and how each CLI signs in: the arguments after its
 	 * binary (login), whether it needs a terminal (pty) and a code pasted back (input), where its
 	 * sign-in is in its home (signIn), the URL to open (url, its host fixed: nothing else the CLI
-	 * prints is shown as a link), a device code to enter there (code), the account it names
-	 * (account) and its environment besides HOME, PATH and LANG (env).
+	 * prints is shown as a link), a device code to enter there (code), what it shows when it
+	 * waits for the code to be pasted (prompt; null: no code to paste), the account it names
+	 * (account), the keys the runner presses once when a screen shows (answers: a menu's choice)
+	 * and its environment besides HOME, PATH and LANG (env). The patterns match the screen as
+	 * plain text (PersonalLogins::plain()), escape sequences taken out.
 	 *
 	 * claude-cli, codex-cli and vibe-cli can follow with an entry each (Codex: `login
 	 * --device-auth`, no terminal, a device code; Vibe: its OAuth device flow).
 	 *
 	 * @var array<string, array{login: list<string>, pty: bool, input: bool, signIn: string, url: string, code: ?string,
-	 *     account: ?string, env: array<string, string>, provider: string}>
+	 *     prompt: ?string, account: ?string, answers: list<array{screen: string, keys: string}>, env: array<string, string>,
+	 *     provider: string}>
 	 */
 	public const ENGINES = [
 		'antigravity-cli' => [
-			// `agy` alone offers its sign-in on start: a URL, then "paste the authorization code".
+			// `agy` alone, not signed in (recorded 2026-12-25): a menu "Select login method:" with the
+			// cursor on "> 1. Google OAuth" (Enter chooses it), then "Your browser should open
+			// automatically. If not:" with the URL on one line, an OSC 8 link "Click here to
+			// authenticate" and "paste the authorization code below:" over a text field. Before the
+			// sign-in it writes other files into .gemini (config, state, installation id): only the
+			// OAuth token means signed in.
 			'login' => [],
 			'pty' => true,
 			'input' => true,
 			'signIn' => AntigravityCli::SIGN_IN,
-			'url' => '#https://accounts\.google\.com/[^\s"\'<>\\\\\x1b\x07]+#',
+			'url' => '#https://accounts\.google\.com/o/oauth2/[^\s"\'<>\\\\\x1b\x07]+#',
 			'code' => null,
+			'prompt' => '/paste the authorization code/i',
 			'account' => '/signed in (?:as|to) ([^\s"\'<>@]+@[A-Za-z0-9.-]+)/i',
+			'answers' => [['screen' => '/Select login method:\s*>\s*1\.\s*Google OAuth/', 'keys' => "\r"]],
 			'env' => ['AGY_CLI_DISABLE_AUTO_UPDATE' => 'true', 'TERM' => 'xterm', 'NO_COLOR' => '1'],
 			'provider' => 'Google',
 		],
