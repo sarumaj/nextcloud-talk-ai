@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+#talk-ai-personal .talk-ai-login { border: 1px solid var(--color-border); border-radius: var(--border-radius-large); padding: .5em 1em; margin: .8em 0; max-width: 46em; }
+#talk-ai-personal .talk-ai-login h3 { margin: .2em 0 .5em; }
+#talk-ai-personal .talk-ai-login a.talk-ai-link { word-break: break-all; text-decoration: underline; }
+#talk-ai-personal .talk-ai-login input[type="text"] { width: 100%; max-width: 40em; }
+#talk-ai-personal .talk-ai-error { color: var(--color-error-text, var(--color-error)); }
+#talk-ai-personal .talk-ai-login code { font-size: 1.3em; letter-spacing: .1em; }

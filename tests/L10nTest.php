@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * .json of a language agree. The texts are found where the code passes them as literals:
  * $l->t('…') in the templates, $this->texts->t($user, '…') and $t('…') in lib/, the
  * English texts of the $en tables, the settings' labels and help (Settings::FIELDS),
- * and t('…') in js/admin.js. Texts made at run time (a match over states) are not found.
+ * and t('…') in js/*.js. Texts made at run time (a match over states) are not found.
  */
 class L10nTest extends TestCase {
 	private const APP = __DIR__ . '/../app/talk_ai';
@@ -52,8 +52,10 @@ class L10nTest extends TestCase {
 			$wanted[$field[5]] = true;
 			$wanted[$field[6]] = true;
 		}
-		preg_match_all('/\bt\(' . $s . '/', (string)file_get_contents(self::APP . '/js/admin.js'), $m);
-		array_map($add, $m[1]);
+		foreach (glob(self::APP . '/js/*.js') ?: [] as $script) {
+			preg_match_all('/\bt\(' . $s . '/', (string)file_get_contents($script), $m);
+			array_map($add, $m[1]);
+		}
 		return $wanted;
 	}
 

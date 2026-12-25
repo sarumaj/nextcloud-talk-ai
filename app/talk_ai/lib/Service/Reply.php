@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAi\Service;
 
+use OCA\TalkAi\Ai\Errors;
 use OCA\TalkAi\Ai\Hub;
 use OCA\TalkAi\AppInfo\Application;
 use OCA\TalkAi\Document\Analysis;
@@ -207,9 +208,9 @@ class Reply {
 		if ($this->youth) {
 			$this->features['web'] = false;
 		}
-		$status = $this->hub->status(self::SCENARIO);
+		$status = $this->hub->status(self::SCENARIO, $this->guest ? null : $userId);
 		if (!$status->ready) {
-			$this->say('⚠️ ' . $this->text($userId, 'Not ready'));
+			$this->say('⚠️ ' . $this->text($userId, $status->reason === Errors::SIGN_IN_FIRST ? 'Sign in first' : 'Not ready'));
 			return;
 		}
 		$this->model = $status->provider . ' ' . $status->model;
@@ -1338,6 +1339,7 @@ class Reply {
 			'Working' => 'Working',
 			'Failed' => 'That did not work this time; please try again in a moment',
 			'Not ready' => 'The AI connection is not set up; an administrator can do that under Administration → Assistant → AI in Talk.',
+			'Sign in first' => 'This AI answers you only with your own account: sign in under Personal settings → AI in Talk.',
 			'Quota' => 'Your quota for today is used up – more tomorrow',
 			'Retrying' => 'The AI is busy right now; trying again in a moment …',
 			'No transcription' => 'I cannot listen to voice messages here (no speech recognition installed). Please write to me.',
@@ -2487,6 +2489,7 @@ class Reply {
 		return match ($error) {
 			'not-ready' => 'the AI connection is not set up (Administration → Assistant → AI in Talk).',
 			'no-key' => 'the AI provider refused the key; an administrator can enter it again.',
+			'sign-in-first' => 'this AI answers you only with your own account: sign in under Personal settings → AI in Talk.',
 			'no-cli', 'no-model' => 'the AI connection is not set up completely (admin settings).',
 			'not-allowed', 'refused', 'user-not-allowed', 'app-not-allowed' => 'you may not use the AI here.',
 			'rate-limited', 'busy' => 'too many questions at once; try again in a minute.',

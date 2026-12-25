@@ -28,6 +28,8 @@ final class Errors {
 	public const IMAGE_TOO_LARGE = 'image-too-large';
 	public const IMAGE_TYPE = 'image-type';
 	public const BAD_ANSWER = 'bad-answer';
+	/** The engine answers this person only with their own sign-in (personal settings), and they have none. */
+	public const SIGN_IN_FIRST = 'sign-in-first';
 	/** Loop's own: the heartbeat said stop. */
 	public const CANCELLED = 'cancelled';
 
@@ -39,7 +41,7 @@ final class Errors {
 
 	/** The next engine of a fallback chain may answer instead. */
 	public static function passOn(string $error): bool {
-		return self::transient($error) || in_array($error, [self::NOT_READY, self::NO_KEY, self::NO_CLI, self::NO_MODEL], true);
+		return self::transient($error) || in_array($error, [self::NOT_READY, self::NO_KEY, self::NO_CLI, self::NO_MODEL, self::SIGN_IN_FIRST], true);
 	}
 
 	/** A provider's message as an error word: one line, no secrets, at most 300 characters. */

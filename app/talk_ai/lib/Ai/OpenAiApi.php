@@ -273,6 +273,8 @@ class OpenAiApi {
 			$error === Errors::RATE_LIMITED => new ApiError(429, 'The engine\'s provider is rate-limited; try again later.', 'rate_limit_error', 'engine_rate_limited', 60),
 			$error === Errors::BUSY => new ApiError(503, 'The engine is busy; try again shortly.', 'server_error', 'engine_busy', 30),
 			$error === Errors::TIMEOUT => new ApiError(504, 'The engine took too long.', 'server_error', 'engine_timeout'),
+			$error === Errors::SIGN_IN_FIRST => new ApiError(503, 'The key\'s person has not signed in to this engine with their own account '
+				. '(Nextcloud: Personal settings → AI in Talk).', 'server_error', 'personal_sign_in_required'),
 			in_array($error, [Errors::NOT_READY, Errors::NO_KEY, Errors::NO_CLI, Errors::NO_MODEL], true)
 				=> new ApiError(503, 'The engine is not ready (' . $error . ').', 'server_error', 'engine_unavailable', 60),
 			$error === Errors::BAD_ANSWER => new ApiError(502, 'The model\'s answer did not fit the JSON schema, also when asked again.', 'server_error', 'invalid_model_output'),
@@ -441,7 +443,7 @@ class OpenAiApi {
 	 */
 	private function withModel(string $model, string $user, callable $work): mixed {
 		$previous = Bots::current();
-		Engines::person($user !== '' ? $user : null);
+		Engines::person($user !== '' ? $user : null, true);
 		try {
 			if (str_starts_with($model, 'bot/')) {
 				$this->bots->use(substr($model, 4));

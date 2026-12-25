@@ -6,7 +6,7 @@
 # administrator and the other apps get without an AI connection. The bot is
 # registered with Talk once, the administration page and the OCS status answer, the
 # metrics need their token (404 without one, 401 for a wrong one), the OpenAI-compatible API
-# its switch and a key and stops with the emergency stop, and the occ
+# its switch and a key and stops with the emergency stop, the personal sign-ins' page, and the occ
 # commands run. The action passes OCC, NEXTCLOUD_URL, NEXTCLOUD_USER and
 # NEXTCLOUD_PASSWORD.
 #   tests/server/check.sh
@@ -70,6 +70,16 @@ code=0
 jq -e 'any(.[]; .name == "AI connection" and .ok == false)' "$body" >/dev/null \
   || { echo "::error::occ talk_ai:check does not report the missing AI connection: $(head -c 500 "$body")"; exit 1; }
 echo "OK: occ talk_ai:check reports the missing AI connection"
+
+# People's own sign-ins: the personal section appears once one is offered, the occ command lists them.
+"$OCC" config:app:set talk_ai personal_login_antigravity-cli --value yes >/dev/null
+SETTLE=1 expect 200 "${admin[@]}" "$NEXTCLOUD_URL/index.php/settings/user/talk_ai"
+contains 'id="talk-ai-personal"'
+contains 'apps/talk_ai/js/personal.js'
+"$OCC" talk_ai:personal-login | grep -q '^antigravity-cli: personal sign-ins offered' \
+  || { echo "::error::occ talk_ai:personal-login does not list the offered engine"; exit 1; }
+"$OCC" config:app:delete talk_ai personal_login_antigravity-cli >/dev/null
+echo "OK: the personal sign-ins' page and occ command"
 
 # The OpenAI-compatible API: 404 while off, 401 for a wrong key, a key of occ lists the models
 # (none without an AI connection) and an unknown model is 404 in OpenAI's error form.

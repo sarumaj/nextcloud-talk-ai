@@ -74,6 +74,30 @@ class Hub {
 	 * for a caller that hands the question on (Tickets).
 	 */
 	public function refused(string $userId, string $scenario, array $options = []): string {
+		return self::asPerson($userId, fn () => $this->refusedNow($userId, $scenario, $options));
+	}
+
+	/**
+	 * What $work gives with the engines running for this person (Engines::person()): their own
+	 * sign-in where they have one, else the policy for the shared one. People only: guests,
+	 * federated people and Nextcloud's own tasks ("nextcloud") have no sign-in of their own.
+	 *
+	 * @template T
+	 * @param callable(): T $work
+	 * @return T
+	 */
+	public static function asPerson(?string $userId, callable $work): mixed {
+		$previous = Engines::currentPerson();
+		$person = $userId !== null && $userId !== '' && $userId !== 'nextcloud' && !str_contains($userId, ':') && !str_contains($userId, '/') ? $userId : null;
+		Engines::person($person, false);
+		try {
+			return $work();
+		} finally {
+			Engines::person(...$previous);
+		}
+	}
+
+	private function refusedNow(string $userId, string $scenario, array $options): string {
 		$spec = $this->scenarios[$scenario] ?? null;
 		if ($spec === null) {
 			return Errors::NO_SCENARIO;
@@ -101,8 +125,14 @@ class Hub {
 		return $this->engines->get(($choice['engine'] ?? '') ?: null, ($choice['model'] ?? '') ?: null);
 	}
 
-	/** What a scenario's engine can do, with the administrator's limit of images. */
-	public function status(?string $scenario = null): Status {
+	/**
+	 * What a scenario's engine can do, with the administrator's limit of images; for a person,
+	 * with their own sign-in where they have one (asPerson()).
+	 */
+	public function status(?string $scenario = null, ?string $userId = null): Status {
+		if ($userId !== null) {
+			return self::asPerson($userId, fn () => $this->status($scenario));
+		}
 		return $this->engine($scenario)->status()->capped((int)$this->engines->setting('ai_max_images', '0'));
 	}
 
@@ -141,7 +171,11 @@ class Hub {
 	 *        usage: array, error: string, stop: string, messages: list<array>}
 	 */
 	public function ask(string $userId, string $scenario, array $messages, array $options = []): array {
-		if (($why = $this->refused($userId, $scenario, $options)) !== '') {
+		return self::asPerson($userId, fn () => $this->askNow($userId, $scenario, $messages, $options));
+	}
+
+	private function askNow(string $userId, string $scenario, array $messages, array $options): array {
+		if (($why = $this->refusedNow($userId, $scenario, $options)) !== '') {
 			return self::failed($why);
 		}
 		$spec = $this->scenarios[$scenario];

@@ -35,6 +35,12 @@ return [
 		['name' => 'api_keys#create', 'url' => '/settings/api/keys', 'verb' => 'POST'],
 		['name' => 'api_keys#update', 'url' => '/settings/api/keys/{id}', 'verb' => 'PUT'],
 		['name' => 'api_keys#revoke', 'url' => '/settings/api/keys/{id}', 'verb' => 'DELETE'],
+		// A person's own sign-ins to engines, on their personal settings page.
+		['name' => 'personal#index', 'url' => '/personal/logins', 'verb' => 'GET'],
+		['name' => 'personal#start', 'url' => '/personal/logins/{engine}', 'verb' => 'POST'],
+		['name' => 'personal#submit', 'url' => '/personal/logins/{engine}/code', 'verb' => 'PUT'],
+		['name' => 'personal#cancel', 'url' => '/personal/logins/{engine}/cancel', 'verb' => 'POST'],
+		['name' => 'personal#signOut', 'url' => '/personal/logins/{engine}', 'verb' => 'DELETE'],
 		// The engines' state for Prometheus, with the bearer token of metrics_token.
 		['name' => 'metrics#run', 'url' => '/metrics', 'verb' => 'GET'],
 		// A question of the OCS API, handed over the same way (Ai\Tickets).

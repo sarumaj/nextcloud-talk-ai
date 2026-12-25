@@ -25,6 +25,19 @@
         <!-- CliProcess starts a command line model with an argv array, which PHP runs without a
              shell: none of it is shell code. Psalm takes proc_open's command for a shell's
              whether it is a string or an array. -->
+        <!-- Bridge/login.php is started by PersonalLogins alone, with the attempt's directory (under
+             the personal homes, a hash for a name) as its argument; it reads and writes only there and
+             in the home its spec names, which PersonalLogins wrote. -->
+        <TaintedFile>
+            <errorLevel type="suppress">
+                <file name="app/talk_ai/lib/Ai/Bridge/login.php"/>
+            </errorLevel>
+        </TaintedFile>
+        <TaintedSSRF>
+            <errorLevel type="suppress">
+                <file name="app/talk_ai/lib/Ai/Bridge/login.php"/>
+            </errorLevel>
+        </TaintedSSRF>
         <TaintedShell>
             <errorLevel type="suppress">
                 <file name="app/talk_ai/lib/Ai/Engine/CliProcess.php"/>

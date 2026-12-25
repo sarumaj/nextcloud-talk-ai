@@ -1,0 +1,52 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * The Antigravity CLI's sign-in as the tests need it (PersonalLoginsTest): started alone, it
+ * prints a coloured screen with the sign-in URL and asks for the authorization code, as `agy`
+ * does on a terminal. The code "good-code" (or a URL with code=good-code) writes its sign-in
+ * file into $HOME and names the account; then it stays open, as the real one does, until it is
+ * stopped. Another code is refused and asked for again. What it does is set by
+ * <root>/fake-login.json next to the people's directories: {"mode": "ok" | "exit" | "quiet"}
+ * (exit: ends with an error after the URL; quiet: prints nothing). It logs its environment's
+ * names and whether it has a terminal to $HOME/../fake-login.log.
+ */
+
+$home = (string)getenv('HOME');
+$control = json_decode((string)@file_get_contents(dirname($home, 2) . '/fake-login.json'), true) ?: [];
+file_put_contents(dirname($home) . '/fake-login.log', json_encode(['env' => array_keys(getenv()), 'tty' => posix_isatty(STDIN),
+	'cwd' => getcwd(), 'argv' => array_slice($_SERVER['argv'], 1)]) . "\n", FILE_APPEND);
+$mode = (string)($control['mode'] ?? 'ok');
+if ($mode === 'quiet') {
+	sleep(600);
+	exit(0);
+}
+echo "\e[1mAntigravity CLI\e[0m\r\n\r\nOpen this URL in your local browser to sign in:\r\n";
+echo "  \e[4mhttps://accounts.google.com/o/oauth2/v2/auth?client_id=fake.apps&scope=openid%20email&state=" . getmypid() . "\e[0m\r\n";
+echo "  and not this one: https://evil.example/phish\r\n";
+if ($mode === 'exit') {
+	fwrite(STDERR, "failed to start the sign-in\n");
+	exit(3);
+}
+while (true) {
+	echo "Then paste the authorization code, or the full URL of the page you land on, and press Enter: ";
+	$line = fgets(STDIN);
+	if ($line === false) {
+		exit(1);
+	}
+	$line = trim($line);
+	if ($line === 'good-code' || str_contains($line, 'code=good-code')) {
+		break;
+	}
+	echo "\r\nInvalid code. Please paste the authorization code shown in your browser.\r\n";
+}
+@mkdir($home . '/.gemini/antigravity-cli', 0700, true);
+file_put_contents($home . '/.gemini/antigravity-cli/antigravity-oauth-token', '{"access_token":"secret-token"}');
+echo "\r\n\e[32m✓\e[0m Signed in as anna@example.com\r\n";
+while (true) {
+	sleep(1);
+}

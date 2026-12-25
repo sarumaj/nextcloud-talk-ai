@@ -1,0 +1,324 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\TalkAi\Tests;
+
+use OCA\TalkAi\Ai\Config;
+use OCA\TalkAi\Ai\Engine\AntigravityCli;
+use OCA\TalkAi\Ai\Engine\Missing;
+use OCA\TalkAi\Ai\Engines;
+use OCA\TalkAi\Ai\Errors;
+use OCA\TalkAi\Ai\Hub;
+use OCA\TalkAi\Ai\OpenAiApi;
+use OCA\TalkAi\Ai\PersonalHomes;
+use OCA\TalkAi\Ai\PersonalLogins;
+use OCA\TalkAi\Ai\Request;
+use OCA\TalkAi\Controller\PersonalController;
+use OCA\TalkAi\Listener\UserDeletedListener;
+use OCP\IConfig;
+use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserSession;
+use OCP\Security\ICrypto;
+use OCP\User\Events\UserDeletedEvent;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * People's own sign-ins to a CLI engine (PersonalHomes, PersonalLogins): a home per person
+ * and engine, the policy for those without one, the sign-in run apart from the request with a
+ * fake Antigravity CLI (tests/fixtures/fake-agy-login) on a real pseudo-terminal, and what removes
+ * a home again (signing out, the user's deletion, clean()).
+ */
+class PersonalLoginsTest extends TestCase {
+	use MemoryConfig;
+
+	private string $root;
+	private string $shared;
+
+	protected function setUp(): void {
+		$base = sys_get_temp_dir() . '/talkai-personal-' . bin2hex(random_bytes(4));
+		$this->root = $base . '/homes';
+		$this->shared = $base . '/shared';
+		mkdir($this->shared . '/' . dirname(AntigravityCli::SIGN_IN), 0700, true);
+		touch($this->shared . '/' . AntigravityCli::SIGN_IN);
+		$this->values = [
+			'personal_homes' => $this->root,
+			'personal_login_antigravity-cli' => 'yes',
+			'ai_engine_antigravity-cli' => json_encode(['binary' => dirname(__DIR__) . '/tests/fixtures/fake-agy-login', 'php' => PHP_BINARY,
+				'home' => $this->shared, 'path' => '/usr/local/bin:/usr/bin:/bin']),
+		];
+	}
+
+	protected function tearDown(): void {
+		Engines::person(null);
+		Engines::personalCredentials(null);
+		// A runner still going (a failed test) is stopped by its cancel file before the tree goes.
+		foreach (glob($this->root . '/*/login') ?: [] as $dir) {
+			@touch($dir . '/cancel');
+		}
+		usleep(300000);
+		PersonalHomes::removeTree(dirname($this->root));
+	}
+
+	private function homes(): PersonalHomes {
+		return new PersonalHomes($this->memoryConfig(), $this->createStub(IConfig::class));
+	}
+
+	private function logins(): PersonalLogins {
+		$appConfig = $this->memoryConfig();
+		return new PersonalLogins(new PersonalHomes($appConfig, $this->createStub(IConfig::class)), new Config($appConfig, $this->createStub(ICrypto::class)));
+	}
+
+	private function signIn(string $uid): string {
+		$home = $this->homes()->prepare($uid, 'antigravity-cli');
+		mkdir($home . '/' . dirname(AntigravityCli::SIGN_IN), 0700, true);
+		touch($home . '/' . AntigravityCli::SIGN_IN);
+		return $home;
+	}
+
+	/** The status once $done says so, within ten seconds. */
+	private function until(string $uid, callable $done): array {
+		$logins = $this->logins();
+		$deadline = microtime(true) + 10;
+		do {
+			$status = $logins->status($uid, 'antigravity-cli');
+			if ($done($status)) {
+				return $status;
+			}
+			usleep(100000);
+		} while (microtime(true) < $deadline);
+		$this->fail('the sign-in did not get there: ' . json_encode($status) . ' output: ' . PersonalLogins::output($this->homes()->personDir($uid) . '/login'));
+	}
+
+	private function settingsOf(object $engine): array {
+		return (new \ReflectionProperty(AntigravityCli::class, 'settings'))->getValue(Engines::bare($engine));
+	}
+
+	public function testEachPersonHasAPrivateHomePerEngineNamedByAHash(): void {
+		$homes = $this->homes();
+		$anna = $homes->prepare('anna', 'antigravity-cli');
+		$odd = $homes->prepare('../ben/..', 'antigravity-cli');
+		$this->assertStringStartsWith($this->root . '/', $anna);
+		$this->assertMatchesRegularExpression('#^' . preg_quote($this->root, '#') . '/[a-f0-9]{32}/antigravity-cli$#', $odd, 'an id never makes a path');
+		$this->assertNotSame(dirname($anna), dirname($odd));
+		foreach ([$this->root, dirname($anna), $anna] as $dir) {
+			$this->assertSame('0700', substr(sprintf('%o', fileperms($dir)), -4), $dir);
+		}
+		$this->assertSame('0600', substr(sprintf('%o', fileperms(dirname($anna) . '/person.json')), -4));
+		$this->assertNull($homes->settings('antigravity-cli', 'anna'), 'a home without its sign-in is none');
+		$this->signIn('anna');
+		$this->assertSame(['home' => $anna], $homes->settings('antigravity-cli', 'anna'));
+		$this->assertNull($homes->settings('antigravity-cli', 'ben'));
+		$this->assertNull($homes->settings('claude-cli', 'anna'), 'no personal sign-in for an engine without one');
+		$this->assertGreaterThan(0, $homes->info('anna', 'antigravity-cli')['used'], 'last used');
+		$this->values['personal_login_antigravity-cli'] = 'no';
+		$this->assertNull($this->homes()->settings('antigravity-cli', 'anna'), 'not offered: the shared sign-in, whatever is there');
+	}
+
+	public function testASymbolicLinkWhereAHomeShouldBeIsRefused(): void {
+		$homes = $this->homes();
+		mkdir($this->root, 0700, true);
+		symlink($this->shared, $homes->personDir('anna'));
+		$this->assertFalse($homes->signedIn('anna', 'antigravity-cli'), 'the shared sign-in behind a link is not the person\'s');
+		$this->expectException(\RuntimeException::class);
+		$homes->prepare('anna', 'antigravity-cli');
+	}
+
+	public function testThePolicySaysWhoGetsTheSharedSignIn(): void {
+		$homes = $this->homes();
+		$this->assertTrue($homes->shared('antigravity-cli', 'anna', false), 'Talk: the shared sign-in by default');
+		$this->assertFalse($homes->shared('antigravity-cli', 'anna', true), 'a key bound to a person: never by default');
+		$this->values['personal_fallback_antigravity-cli'] = 'no';
+		$this->values['personal_fallback_api_antigravity-cli'] = 'yes';
+		$this->assertFalse($homes->shared('antigravity-cli', 'anna', false));
+		$this->assertTrue($homes->shared('antigravity-cli', 'anna', true));
+		$this->assertTrue($homes->shared('codex-cli', 'anna', true), 'an engine without personal sign-ins answers everyone as before');
+		$this->values['personal_login_antigravity-cli'] = 'no';
+		$this->assertTrue($homes->shared('antigravity-cli', 'anna', false));
+	}
+
+	public function testTheEnginesRunOnThePersonsHomeOrAskThemToSignIn(): void {
+		$anna = $this->signIn('anna');
+		Engines::personalCredentials($this->homes());
+		$appConfig = $this->memoryConfig();
+		$engines = new Engines($appConfig, new Config($appConfig, $this->createStub(ICrypto::class)));
+		Hub::asPerson('anna', fn () => $this->assertSame($anna, $this->settingsOf($engines->get('antigravity-cli'))['home']));
+		Hub::asPerson('ben', fn () => $this->assertSame($this->shared, $this->settingsOf($engines->get('antigravity-cli'))['home'], 'Talk: the shared one'));
+		Hub::asPerson('nextcloud', fn () => $this->assertSame($this->shared, $this->settingsOf($engines->get('antigravity-cli'))['home']));
+		Hub::asPerson('guest:x', fn () => $this->assertSame($this->shared, $this->settingsOf($engines->get('antigravity-cli'))['home']));
+		Engines::person('ben', true);
+		$engine = $engines->get('antigravity-cli');
+		$this->assertInstanceOf(Missing::class, Engines::bare($engine));
+		$this->assertSame(Errors::SIGN_IN_FIRST, $engine->status()->reason);
+		$this->assertSame('personal_sign_in_required', OpenAiApi::engineError(Errors::SIGN_IN_FIRST)->errorCode);
+		$this->assertTrue(Errors::passOn(Errors::SIGN_IN_FIRST), 'a fallback chain goes on to the next engine');
+		Engines::person('anna', true);
+		$this->assertSame($anna, $this->settingsOf($engines->get('antigravity-cli'))['home']);
+		Engines::person(null);
+		$this->assertSame($this->shared, $this->settingsOf($engines->get('antigravity-cli'))['home']);
+		$this->assertSame([null, false], Engines::currentPerson());
+	}
+
+	public function testAQuestionRunsTheCliWithThePersonsHomeAlone(): void {
+		$anna = $this->signIn('anna');
+		file_put_contents($anna . '/script.json', json_encode([[['text' => 'Hi Anna.']]]));
+		$values = $this->values;
+		$values['ai_engine_antigravity-cli'] = json_encode(['binary' => dirname(__DIR__) . '/tests/fixtures/fake-agy', 'home' => $this->shared, 'timeout' => 20, 'flags' => ['mcp' => false]]);
+		$this->values = $values;
+		Engines::personalCredentials($this->homes());
+		$appConfig = $this->memoryConfig();
+		$engines = new Engines($appConfig, new Config($appConfig, $this->createStub(ICrypto::class)));
+		$turn = Hub::asPerson('anna', fn () => $engines->get('antigravity-cli')->turn(new Request('', [Request::message('user', [Request::text('hello')])])));
+		$this->assertSame('Hi Anna.', $turn->text);
+		$this->assertFileExists($anna . '/log.jsonl', 'the CLI ran with the person\'s HOME');
+		$this->assertFileDoesNotExist($this->shared . '/log.jsonl', 'and never saw the shared one');
+	}
+
+	public function testASignInRunsFromTheUrlThroughARefusedCodeToSignedIn(): void {
+		$logins = $this->logins();
+		$started = $logins->start('anna', 'antigravity-cli');
+		$this->assertContains($started['state'], ['starting', 'waiting']);
+		$waiting = $this->until('anna', fn (array $s) => $s['state'] === 'waiting');
+		$this->assertStringStartsWith('https://accounts.google.com/o/oauth2/v2/auth?client_id=fake.apps&scope=openid%20email&state=', $waiting['url']);
+		$this->assertStringNotContainsString('evil', $waiting['url'], 'only a URL on the provider\'s host');
+		$this->assertTrue($waiting['input']);
+		$this->assertGreaterThan(time(), $waiting['deadline']);
+		$again = $logins->start('anna', 'antigravity-cli');
+		$this->assertSame($waiting['url'], $again['url'], 'a second start gives the sign-in already running');
+
+		$logins->submit('anna', 'antigravity-cli', 'wrong-code');
+		usleep(800000);
+		$this->assertFalse($this->homes()->signedIn('anna', 'antigravity-cli'));
+		try {
+			$logins->submit('anna', 'antigravity-cli', "good-code\nrm -rf /");
+			$this->fail('a code with a new line goes nowhere');
+		} catch (\DomainException $e) {
+			$this->assertSame('bad-code', $e->getMessage());
+		}
+		$checking = $logins->submit('anna', 'antigravity-cli', 'https://localhost/callback?state=1&code=good-code');
+		$this->assertSame('checking', $checking['state']);
+		$done = $this->until('anna', fn (array $s) => $s['state'] === 'signed-in');
+		$this->assertSame('anna@example.com', $done['account']);
+		$this->assertGreaterThan(0, $done['since']);
+		$person = $this->homes()->personDir('anna');
+		$this->until('anna', fn () => !is_dir($person . '/login'));
+		$this->assertDirectoryDoesNotExist($person . '/login', 'the attempt leaves nothing behind');
+		$this->assertSame(['home' => $person . '/antigravity-cli'], $this->homes()->settings('antigravity-cli', 'anna'));
+
+		$log = json_decode((string)file($person . '/fake-login.log')[0], true);
+		$this->assertTrue($log['tty'], 'the CLI had a terminal');
+		$this->assertSame($person . '/antigravity-cli', $log['cwd']);
+		$this->assertSame([], array_diff($log['env'], ['HOME', 'PATH', 'LANG', 'AGY_CLI_DISABLE_AUTO_UPDATE', 'TERM', 'NO_COLOR', 'PWD', 'SHLVL', '_']),
+			'nothing else of the server\'s environment');
+		$this->assertSame(['state' => 'signed-in'], array_intersect_key($logins->status('anna', 'antigravity-cli'), ['state' => 1]));
+		try {
+			$logins->start('anna', 'antigravity-cli');
+			$this->fail('signed in already');
+		} catch (\DomainException $e) {
+			$this->assertSame('signed-in', $e->getMessage());
+		}
+	}
+
+	public function testCancellingStopsTheCliAndTakesTheHalfMadeHome(): void {
+		$logins = $this->logins();
+		$logins->start('anna', 'antigravity-cli');
+		$this->until('anna', fn (array $s) => $s['state'] === 'waiting');
+		$person = $this->homes()->personDir('anna');
+		$runner = (int)json_decode((string)file_get_contents($person . '/login/state.json'), true)['pid'];
+		$logins->cancel('anna');
+		$this->assertDirectoryDoesNotExist($person . '/login');
+		$this->assertDirectoryDoesNotExist($person . '/antigravity-cli');
+		$this->assertSame('signed-out', $logins->status('anna', 'antigravity-cli')['state']);
+		usleep(300000);
+		$this->assertFalse(file_exists('/proc/' . $runner) && str_contains((string)@file_get_contents('/proc/' . $runner . '/cmdline'), 'login.php'), 'the runner ended');
+	}
+
+	public function testACliThatFailsSaysSo(): void {
+		mkdir($this->root, 0700, true);
+		file_put_contents($this->root . '/fake-login.json', json_encode(['mode' => 'exit']));
+		$this->logins()->start('anna', 'antigravity-cli');
+		$failed = $this->until('anna', fn (array $s) => $s['state'] === 'failed');
+		$this->assertSame('failed', $failed['reason']);
+		$this->assertSame('', $failed['url']);
+	}
+
+	public function testSigningOutAndTheUsersDeletionRemoveTheHomes(): void {
+		$this->signIn('anna');
+		$ben = $this->signIn('ben');
+		$logins = $this->logins();
+		$this->assertTrue($logins->signOut('anna', 'antigravity-cli'));
+		$this->assertDirectoryDoesNotExist($this->homes()->personDir('anna') . '/antigravity-cli');
+		$this->assertDirectoryExists($ben, 'another person\'s stays');
+		$user = $this->createStub(IUser::class);
+		$user->method('getUID')->willReturn('ben');
+		(new UserDeletedListener($logins, $this->createStub(\Psr\Log\LoggerInterface::class)))->handle(new UserDeletedEvent($user));
+		$this->assertDirectoryDoesNotExist(dirname($ben));
+	}
+
+	public function testTheAdministratorSeesWhoIsSignedInButNoCredentials(): void {
+		$this->signIn('anna');
+		$this->homes()->record('anna', 'antigravity-cli', 'anna@example.com');
+		$this->homes()->prepare('ben', 'antigravity-cli');
+		$all = $this->homes()->all();
+		$this->assertCount(1, $all);
+		$this->assertSame(['uid' => 'anna', 'engine' => 'antigravity-cli', 'account' => 'anna@example.com'], array_intersect_key($all[0], ['uid' => 1, 'engine' => 1, 'account' => 1]));
+		$this->assertSame(['uid', 'engine', 'account', 'since', 'used'], array_keys($all[0]));
+		// A person.json naming someone else is not believed.
+		file_put_contents($this->homes()->personDir('ben') . '/person.json', json_encode(['uid' => 'anna']));
+		$this->assertSame(['anna'], array_keys($this->homes()->people()));
+	}
+
+	public function testCleanEndsStuckAttemptsAndTakesAbandonedHomes(): void {
+		$signed = $this->signIn('anna');
+		$this->homes()->prepare('ben', 'antigravity-cli');
+		$carl = $this->homes()->preparePerson('carl');
+		mkdir($carl . '/login', 0700);
+		file_put_contents($carl . '/login/spec.json', json_encode(['engine' => 'antigravity-cli']));
+		file_put_contents($carl . '/login/state.json', json_encode(['state' => 'running', 'updated' => time() - 3600, 'deadline' => time() - 3000]));
+		$this->assertSame(2, $this->logins()->clean());
+		$this->assertDirectoryExists($signed);
+		$this->assertDirectoryDoesNotExist($this->homes()->personDir('ben') . '/antigravity-cli', 'a home that never got its sign-in');
+		$this->assertDirectoryDoesNotExist($carl . '/login');
+	}
+
+	public function testTheOutputIsReadWithoutTheTerminalsEscapes(): void {
+		$dir = $this->homes()->preparePerson('anna') . '/login';
+		mkdir($dir);
+		file_put_contents($dir . '/output.log', "\e[1mHi\e[0m\r\n\e]8;;https://accounts.google.com/o/oauth2/auth?x=1\e\\link\e]8;;\e\\ done");
+		$text = PersonalLogins::output($dir);
+		$this->assertStringContainsString("\nhttps://accounts.google.com/o/oauth2/auth?x=1\n", $text, 'a hyperlink\'s target on a line of its own');
+		$this->assertStringNotContainsString("\e", $text);
+		$this->assertStringNotContainsString("\r", $text);
+		$this->assertSame('Hi link done', trim((string)preg_replace('/\s+/', ' ', str_replace('https://accounts.google.com/o/oauth2/auth?x=1', '', $text))));
+	}
+
+	public function testThePageActsForTheSignedInPersonAlone(): void {
+		$this->signIn('anna');
+		$this->signIn('ben');
+		$user = $this->createStub(IUser::class);
+		$user->method('getUID')->willReturn('anna');
+		$session = $this->createStub(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$controller = new PersonalController('talk_ai', $this->createStub(IRequest::class), $this->homes(), $this->logins(), $session,
+			$this->createStub(\Psr\Log\LoggerInterface::class));
+		$this->assertSame('signed-in', $controller->index()->getData()['engines'][0]['state']);
+		$this->assertSame(409, $controller->start('antigravity-cli')->getStatus());
+		$this->assertSame(404, $controller->start('claude-cli')->getStatus());
+		$this->assertSame(400, $controller->submit('antigravity-cli', 'two words')->getStatus());
+		$this->assertSame('signed-out', $controller->signOut('antigravity-cli')->getData()['state']);
+		$this->assertTrue($this->homes()->signedIn('ben', 'antigravity-cli'), 'ben\'s sign-in is not touched by anna\'s page');
+		foreach ((new \ReflectionClass(PersonalController::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+			foreach ($method->getAttributes() as $attribute) {
+				$this->assertNotContains((new \ReflectionClass($attribute->getName()))->getShortName(), ['PublicPage', 'NoCSRFRequired'], $method->getName());
+			}
+			foreach ($method->getParameters() as $parameter) {
+				$this->assertNotContains($parameter->getName(), ['user', 'userId', 'uid'], 'no request names a person');
+			}
+		}
+		$this->values['personal_login_antigravity-cli'] = 'no';
+		$this->assertSame([], $controller->index()->getData()['engines']);
+	}
+}

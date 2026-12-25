@@ -83,17 +83,9 @@
     </TypeDoesNotContainType>
   </file>
   <file src="app/talk_ai/lib/Ai/Hub.php">
-    <InvalidArrayOffset>
-      <code><![CDATA[$options['conversation']]]></code>
-      <code><![CDATA[$options['limits']]]></code>
-      <code><![CDATA[$options['wait']]]></code>
-    </InvalidArrayOffset>
     <InvalidOperand>
       <code><![CDATA[$messages[$last]['parts']]]></code>
     </InvalidOperand>
-    <InvalidReturnStatement>
-      <code><![CDATA[['usage' => $result['usage']->toArray()] + $result]]></code>
-    </InvalidReturnStatement>
   </file>
   <file src="app/talk_ai/lib/Ai/Loop.php">
     <InvalidOperand>
