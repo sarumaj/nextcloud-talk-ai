@@ -6,7 +6,7 @@
 # administrator and the other apps get without an AI connection. The bot is
 # registered with Talk once, the administration page and the OCS status answer, the
 # metrics need their token (404 without one, 401 for a wrong one), the OpenAI-compatible API
-# its switch and a key, and the occ
+# its switch and a key and stops with the emergency stop, and the occ
 # commands run. The action passes OCC, NEXTCLOUD_URL, NEXTCLOUD_USER and
 # NEXTCLOUD_PASSWORD.
 #   tests/server/check.sh
@@ -83,5 +83,11 @@ jq -e '.object == "list" and (.data | type == "array")' "$body" >/dev/null || { 
 expect 404 -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
   -d '{"model":"none","messages":[{"role":"user","content":"hi"}]}' "$api/chat/completions"
 contains '"model_not_found"'
+# The emergency stop for everyone holds the API too (503), until the bot is started again.
+"$OCC" talk_ai:stop all >/dev/null
+SETTLE=1 expect 503 -H "Authorization: Bearer $key" "$api/models"
+contains '"service_unavailable"'
+"$OCC" talk_ai:start all >/dev/null
+SETTLE=1 expect 200 -H "Authorization: Bearer $key" "$api/models"
 "$OCC" talk_ai:api-key revoke ci >/dev/null
 SETTLE=1 expect 401 -H "Authorization: Bearer $key" "$api/models"

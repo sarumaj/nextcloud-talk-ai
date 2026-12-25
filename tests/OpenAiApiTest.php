@@ -175,6 +175,21 @@ class OpenAiApiTest extends TestCase {
 		$this->assertSame(401, $this->controller('')->models()->getStatus());
 	}
 
+	public function testTheEmergencyStopIs503ForEveryKeyAndAWrongKeyStays401(): void {
+		[$key] = $this->key();
+		$this->values['enabled'] = 'no';
+		$models = $this->controller('Bearer ' . $key)->models();
+		$this->assertSame(503, $models->getStatus());
+		$this->assertSame('service_unavailable', $models->getData()['error']['code']);
+		$this->assertSame('300', $this->headers($models)['Retry-After'] ?? null);
+		$completion = $this->controller('Bearer ' . $key, json_encode(['model' => 'talk-ai', 'messages' => [['role' => 'user', 'content' => 'hi']]]))->completions();
+		$this->assertSame(503, $completion->getStatus());
+		$this->assertSame([], $this->engine->requests, 'no engine is asked while stopped');
+		$this->assertSame(401, $this->controller('Bearer tai_000000000000_' . str_repeat('a', 40))->models()->getStatus());
+		$this->values['enabled'] = 'yes';
+		$this->assertSame(200, $this->controller('Bearer ' . $key)->models()->getStatus());
+	}
+
 	public function testTheModelsListShowsOnlyWhatTheKeyMayUse(): void {
 		[$all] = $this->key();
 		/** @var JSONResponse $response */

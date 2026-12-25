@@ -22,7 +22,8 @@ use Psr\Log\LoggerInterface;
 /**
  * The OpenAI-compatible API at /index.php/apps/talk_ai/v1/ (Ai\OpenAiApi): GET models and POST
  * chat/completions, with a key of ApiKeys as the bearer token, no Nextcloud login and no CSRF
- * token. Off (the app config openai_api not "yes"): 404. A wrong key counts against the
+ * token. Off (the app config openai_api not "yes"): 404; while the bot's emergency stop is on
+ * (occ talk_ai:stop all): 503. A wrong key counts against the
  * caller's address as a wrong password does. Errors in OpenAI's form.
  */
 class OpenAiController extends Controller {
@@ -139,7 +140,8 @@ class OpenAiController extends Controller {
 	/**
 	 * The key of the request's bearer token.
 	 *
-	 * @throws ApiError 404 when the API is off, 401 for a missing or wrong key
+	 * @throws ApiError 404 when the API is off, 401 for a missing or wrong key, 503 while the bot's
+	 *                  emergency stop is on (after the key: a wrong key is still throttled)
 	 */
 	private function key(): array {
 		if (!$this->api->enabled()) {
@@ -149,6 +151,9 @@ class OpenAiController extends Controller {
 		$key = $given !== '' ? $this->keys->find($given) : null;
 		if ($key === null) {
 			throw new ApiError(401, 'Invalid API key.', 'invalid_request_error', 'invalid_api_key');
+		}
+		if ($this->api->stopped()) {
+			throw new ApiError(503, 'The AI is stopped on this server for now.', 'server_error', 'service_unavailable', 300);
 		}
 		return $key;
 	}
