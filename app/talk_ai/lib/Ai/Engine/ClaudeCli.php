@@ -12,6 +12,7 @@ use OCA\TalkAi\Ai\Status;
 use OCA\TalkAi\Ai\TextProtocol;
 use OCA\TalkAi\Ai\Turn;
 use OCA\TalkAi\Ai\Usage;
+use OCA\TalkAi\Ai\Waiting;
 
 /**
  * Claude Code on the server, for a subscription instead of an API key. It runs
@@ -213,6 +214,7 @@ final class ClaudeCli implements CliEngine {
 			}
 			$write = $except = null;
 			$ready = @stream_select($read, $write, $except, 0, 200000);
+			Waiting::tick();
 			if ($ready === false) {
 				return Turn::failed(Errors::provider('the command line tool stopped'), $usage);
 			}

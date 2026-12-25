@@ -12,6 +12,7 @@ use OCA\TalkAi\Ai\Status;
 use OCA\TalkAi\Ai\TextProtocol;
 use OCA\TalkAi\Ai\Turn;
 use OCA\TalkAi\Ai\Usage;
+use OCA\TalkAi\Ai\Waiting;
 
 /**
  * Mistral Vibe (`vibe`) on the server, for a Mistral subscription instead of an API key, as
@@ -217,6 +218,7 @@ final class VibeCli implements CliEngine {
 					$process->kill();
 					return Turn::failed(Errors::provider('the command line tool stopped'));
 				}
+				Waiting::tick();
 				$lines = $process->lines();
 				foreach ($lines as $line) {
 					$event = json_decode($line, true);

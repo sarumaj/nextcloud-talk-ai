@@ -32,6 +32,8 @@ final class Request {
 	 * @param ?array $answerSchema the final answer's JSON schema; Turn::$answer holds it decoded
 	 * @param ?callable(string): void $onDelta text as it streams in, where the engine streams
 	 * @param mixed $session the engine's own handle from the last Turn (a CLI session), or null
+	 * @param ?float $temperature the caller's sampling temperature (the OpenAI-compatible API), for engines that take
+	 *                            one; null: the provider's default
 	 */
 	public function __construct(
 		public readonly string $system,
@@ -44,13 +46,14 @@ final class Request {
 		public readonly mixed $onDelta = null,
 		public readonly bool $cache = true,
 		public readonly mixed $session = null,
+		public readonly ?float $temperature = null,
 	) {
 	}
 
 	/** The same request with other messages (Loop's next turn). */
 	public function with(array $messages, mixed $session = null): self {
 		return new self($this->system, $messages, $this->tools, $this->search, $this->answerSchema, $this->thinking,
-			$this->maxOutputTokens, $this->onDelta, $this->cache, $session ?? $this->session);
+			$this->maxOutputTokens, $this->onDelta, $this->cache, $session ?? $this->session, $this->temperature);
 	}
 
 	public static function message(string $role, array $parts): array {

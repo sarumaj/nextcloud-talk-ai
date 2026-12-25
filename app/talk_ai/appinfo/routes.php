@@ -33,6 +33,9 @@ return [
 		['name' => 'metrics#run', 'url' => '/metrics', 'verb' => 'GET'],
 		// A question of the OCS API, handed over the same way (Ai\Tickets).
 		['name' => 'ticket#run', 'url' => '/api/v1/run', 'verb' => 'POST'],
+		// The OpenAI-compatible API for other apps, with a key of `occ talk_ai:api-key` (off by default).
+		['name' => 'open_ai#models', 'url' => '/v1/models', 'verb' => 'GET'],
+		['name' => 'open_ai#completions', 'url' => '/v1/chat/completions', 'verb' => 'POST'],
 	],
 	// The AI layer for other clients: /ocs/v2.php/apps/talk_ai/api/v1/… (docs/developer.md).
 	'ocs' => [

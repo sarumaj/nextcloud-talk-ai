@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **api:** an OpenAI-compatible API for other apps (`/index.php/apps/talk_ai/v1`: `GET /models`,
+  `POST /chat/completions`, streamed or not), off by default (`openai_api`): the bot, each
+  further bot and each engine as a model, whatever provider is behind it. Keys per client app
+  with `occ talk_ai:api-key` (allowed models, requests per minute, per day and at once, optionally
+  a Nextcloud user), stored as an HMAC; JSON answers (`response_format` `json_object` and
+  `json_schema`) natively where the engine has structured output, else asked for, checked against
+  the schema and asked for once more; keep-alive comments while a streamed answer waits; requests,
+  failures and time per key and model in the metrics. No tool calls.
+
 ## 1.6.0 - 2026-12-21
 
 ### Added

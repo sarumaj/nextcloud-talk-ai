@@ -13,6 +13,7 @@ use OCA\TalkAi\Ai\Request;
 use OCA\TalkAi\Ai\Status;
 use OCA\TalkAi\Ai\TextProtocol;
 use OCA\TalkAi\Ai\Turn;
+use OCA\TalkAi\Ai\Waiting;
 use OCP\TaskProcessing\Exception\PreConditionNotMetException;
 use OCP\TaskProcessing\IManager;
 use OCP\TaskProcessing\IProvider;
@@ -126,6 +127,7 @@ final class TaskProcessing implements Engine {
 						return [[], Errors::TIMEOUT];
 					}
 					usleep(500000);
+					Waiting::tick();
 					$task = $this->manager->getTask((int)$task->getId());
 				}
 			}

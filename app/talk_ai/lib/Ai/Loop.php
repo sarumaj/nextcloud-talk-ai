@@ -83,7 +83,8 @@ final class Loop {
 			if ($wanted === []) {
 				$answer = $turn->answer;
 				if ($request->answerSchema !== null) {
-					$fail = $answer === null ? 'there was no answer block' : Schema::check($answer, $request->answerSchema);
+					$answer ??= self::bareJson($turn->text);
+					$fail = $answer === null ? 'there was no answer block' : Schema::check($answer, $request->answerSchema, full: true);
 					if ($fail !== '') {
 						if ($askedForShape) {
 							return $out('error', 'error', $turn->text, error: Errors::BAD_ANSWER);
@@ -178,6 +179,19 @@ final class Loop {
 			return [(string)($got['text'] ?? ''), array_map(fn (array $i) => Request::image((string)$i['type'], (string)$i['data']), $got['images']), false];
 		}
 		return [is_string($got) ? $got : (string)json_encode($got, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), [], false];
+	}
+
+	/** An answer given as plain JSON (or in a ```json fence) instead of the answer block; null when it is none. */
+	private static function bareJson(string $text): mixed {
+		$text = trim($text);
+		if (preg_match('/^```(?:json)?[ \t]*\n(.*?)\n?```$/s', $text, $m) === 1) {
+			$text = trim($m[1]);
+		}
+		if (!str_starts_with($text, '{') && !str_starts_with($text, '[')) {
+			return null;
+		}
+		$decoded = json_decode($text, true);
+		return is_array($decoded) ? $decoded : null;
 	}
 
 	private static function cut(string $text, int $chars): string {

@@ -69,6 +69,7 @@ Enable the bot in a conversation (conversation settings, Bots). In a conversatio
         <command>OCA\TalkAi\Command\Models</command>
         <command>OCA\TalkAi\Command\Ask</command>
         <command>OCA\TalkAi\Command\Metrics</command>
+        <command>OCA\TalkAi\Command\ApiKey</command>
     </commands>
     <settings>
         <admin>OCA\TalkAi\Settings\Admin</admin>

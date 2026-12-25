@@ -105,6 +105,18 @@ class MonitoringTest extends TestCase {
 		$this->assertStringContainsString("talk_ai_engine_failing_info{engine=\"claude-cli\",error=\"no-key\"} 1\n", $text);
 	}
 
+	/** The OpenAI-compatible API's counters per key and model, as Prometheus counters. */
+	public function testTheApiCountersPerKeyAndModel(): void {
+		$watch = $this->watch([]);
+		$usage = $this->createStub(\OCA\TalkAi\Ai\ApiUsage::class);
+		$usage->method('all')->willReturn([['key' => 'opengym', 'model' => 'engine/anthropic', 'requests' => 7, 'failures' => 1, 'seconds' => 12.5]]);
+		$text = (new Metrics($this->engines($watch), $this->config(), $watch, $usage))->render();
+		$this->assertStringContainsString("# TYPE talk_ai_api_requests_total counter\n", $text);
+		$this->assertStringContainsString("talk_ai_api_requests_total{key=\"opengym\",model=\"engine/anthropic\"} 7\n", $text);
+		$this->assertStringContainsString("talk_ai_api_failures_total{key=\"opengym\",model=\"engine/anthropic\"} 1\n", $text);
+		$this->assertStringContainsString("talk_ai_api_duration_seconds_total{key=\"opengym\",model=\"engine/anthropic\"} 12.5\n", $text);
+	}
+
 	/** --probe-stale asks only the engines failing since their last answer or silent for a day. */
 	public function testOnlyStaleEnginesAreProbed(): void {
 		$this->values['ai_engine'] = 'anthropic';

@@ -92,7 +92,9 @@ class Http {
 			'http_errors' => false,
 			// A local model server (Ollama, vLLM) is on the same host or network.
 			'nextcloud' => ['allow_local_address' => true],
-		] + ($body !== null ? ['body' => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)] : []);
+		] + ($body !== null ? ['body' => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)] : [])
+			// cURL's progress comes while the request waits too: the API's keep-alive (Waiting).
+			+ (Waiting::active() ? ['progress' => static fn () => Waiting::tick()] : []);
 	}
 
 	private static function result(int $status, string $text): array {

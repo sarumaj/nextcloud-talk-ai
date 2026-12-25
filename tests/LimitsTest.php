@@ -33,9 +33,14 @@ class MemoryLimits extends Limits {
 		$this->appConfig = $appConfig;
 	}
 
-	protected function open(string $userId, string $scenario): int {
-		$this->rows[++$this->next] = ['user' => $userId, 'started' => time(), 'ended' => 0, 'lease' => time() + self::LEASE];
+	protected function open(string $userId, string $scenario, int $lease = self::LEASE): int {
+		$this->rows[++$this->next] = ['user' => $userId, 'started' => time(), 'ended' => 0, 'lease' => time() + $lease];
 		return $this->next;
+	}
+
+	protected function oldest(int $since, string $userId): int {
+		$started = array_column(array_filter($this->rows, fn ($r) => $r['started'] > $since && $r['user'] === $userId), 'started');
+		return $started === [] ? 0 : min($started);
 	}
 
 	protected function delete(int $id): void {

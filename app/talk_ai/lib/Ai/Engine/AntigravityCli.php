@@ -12,6 +12,7 @@ use OCA\TalkAi\Ai\Status;
 use OCA\TalkAi\Ai\TextProtocol;
 use OCA\TalkAi\Ai\Turn;
 use OCA\TalkAi\Ai\Usage;
+use OCA\TalkAi\Ai\Waiting;
 
 /**
  * Google's Antigravity CLI (agy) on the server, for an Antigravity subscription instead of an
@@ -220,6 +221,7 @@ final class AntigravityCli implements CliEngine {
 			if (@stream_select($read, $write, $except, 0, 200000) === false) {
 				return Turn::failed(Errors::provider('the command line tool stopped'), $usage);
 			}
+			Waiting::tick();
 			if (is_resource($session->server) && in_array($session->server, $read, true)) {
 				$session->accept($announced);
 				$quietSince = microtime(true);

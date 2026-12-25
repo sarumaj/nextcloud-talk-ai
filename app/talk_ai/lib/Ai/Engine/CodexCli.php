@@ -12,6 +12,7 @@ use OCA\TalkAi\Ai\Status;
 use OCA\TalkAi\Ai\TextProtocol;
 use OCA\TalkAi\Ai\Turn;
 use OCA\TalkAi\Ai\Usage;
+use OCA\TalkAi\Ai\Waiting;
 
 /**
  * OpenAI Codex CLI (`codex`) on the server, for a ChatGPT subscription instead of an API key, as
@@ -176,6 +177,7 @@ final class CodexCli implements CliEngine {
 				$process->kill();
 				return Turn::failed(Errors::provider('the command line tool stopped'), $usage);
 			}
+			Waiting::tick();
 			$lines = $process->lines();
 			foreach ($lines as $line) {
 				$event = json_decode($line, true);

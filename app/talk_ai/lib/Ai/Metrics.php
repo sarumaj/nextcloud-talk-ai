@@ -19,6 +19,8 @@ class Metrics {
 		private Engines $engines,
 		private Config $config,
 		private Watch $watch,
+		/** The OpenAI-compatible API's counters; none in tests that do not need them. */
+		private ?ApiUsage $api = null,
 	) {
 	}
 
@@ -86,12 +88,19 @@ class Metrics {
 				$series['talk_ai_engine_credential_expiry_timestamp_seconds'][] = [$labels, $expires];
 			}
 		}
+		foreach ($this->api?->all() ?? [] as $row) {
+			$labels = ['key' => $row['key'], 'model' => $row['model']];
+			$series['talk_ai_api_requests_total'][] = [$labels, $row['requests']];
+			$series['talk_ai_api_failures_total'][] = [$labels, $row['failures']];
+			$series['talk_ai_api_duration_seconds_total'][] = [$labels, $row['seconds']];
+		}
 		$series['talk_ai_metrics_timestamp_seconds'][] = [[], $now ?? time()];
 		$out = '';
 		foreach ($series as $metric => $samples) {
-			$out .= '# HELP ' . $metric . ' ' . self::HELP[$metric] . "\n# TYPE " . $metric . " gauge\n";
+			$type = str_ends_with($metric, '_total') ? 'counter' : 'gauge';
+			$out .= '# HELP ' . $metric . ' ' . self::HELP[$metric] . "\n# TYPE " . $metric . ' ' . $type . "\n";
 			foreach ($samples as [$labels, $value]) {
-				$out .= $metric . self::labels($labels) . ' ' . $value . "\n";
+				$out .= $metric . self::labels($labels) . ' ' . (string)$value . "\n";
 			}
 		}
 		return $out;
@@ -111,6 +120,9 @@ class Metrics {
 		'talk_ai_engine_last_error_timestamp_seconds' => 'When a turn of the engine last failed (0: never).',
 		'talk_ai_engine_failing_info' => 'The engine failed after its last answer, with the error word.',
 		'talk_ai_engine_credential_expiry_timestamp_seconds' => 'When the sign-in or key runs out (the engine setting expires).',
+		'talk_ai_api_requests_total' => 'Requests of the OpenAI-compatible API, by key and model.',
+		'talk_ai_api_failures_total' => 'Requests of the OpenAI-compatible API that failed (engine errors, timeouts, invalid answers).',
+		'talk_ai_api_duration_seconds_total' => 'Seconds the OpenAI-compatible API took for its requests in all (divided by requests: the average).',
 		'talk_ai_metrics_timestamp_seconds' => 'When these metrics were made.',
 	];
 
