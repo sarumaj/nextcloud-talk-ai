@@ -357,8 +357,9 @@ final class ClaudeCli implements CliEngine {
 		return (bool)($this->settings['flags']['streaming'] ?? true) && $this->has('--include-partial-messages');
 	}
 
-	private function env(): array {
-		$token = $this->token();
+	/** @param bool $token with the setup-token's token (not for --help, which needs none) */
+	private function env(bool $token = true): array {
+		$token = $token ? $this->token() : '';
 		return ($token !== '' ? ['CLAUDE_CODE_OAUTH_TOKEN' => $token] : []) + [
 			'HOME' => (string)$this->settings['home'],
 			'PATH' => (string)($this->settings['path'] ?? '/usr/local/bin:/usr/bin:/bin'),
@@ -411,6 +412,6 @@ final class ClaudeCli implements CliEngine {
 	/** `claude --help` of the installed version. */
 	private function helpText(): string {
 		$binary = $this->binary();
-		return $this->help ??= $binary === '' ? '' : CliProcess::help($binary, $this->env(), (string)($this->settings['home'] ?? ''));
+		return $this->help ??= $binary === '' ? '' : CliProcess::help($binary, $this->env(false), (string)($this->settings['home'] ?? ''));
 	}
 }

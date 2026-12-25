@@ -16,8 +16,9 @@ use OCA\TalkAi\Ai\TerminalText;
  *
  *   spec.json    what to run: {argv, env, home, signIn, pty, input, answers, capture, timeout};
  *                answers: the keys to press once when the screen (as plain text, TerminalText)
- *                matches a pattern; capture: {pattern, file}, a credential the CLI prints (its
- *                first group), written to that file of the home and never into output.log
+ *                matches a pattern; capture: {pattern, redact, file}, a credential the CLI prints
+ *                (pattern's first group), written to that file of the home; output.log then holds
+ *                the screen as plain text with anything like it (redact, also a part) taken out
  *   state.json   written here: {state: running|signed-in|failed|expired|cancelled, pid, started,
  *                deadline, updated (a heartbeat every second), exit}
  *   output.log   what the CLI prints (at most OUTPUT bytes): the app finds the URL or code in it
@@ -94,16 +95,20 @@ $signal = function (int $signal) use (&$proc, $child): void {
 	proc_terminate($proc, $signal);
 };
 $raw = '';
-$capture = is_array($spec['capture'] ?? null) && is_string($spec['capture']['pattern'] ?? null) && is_string($spec['capture']['file'] ?? null)
-	? $spec['capture'] : null;
-/** output.log: appended as it comes, or with a credential to capture rewritten without it. */
+$capture = is_array($spec['capture'] ?? null) && is_string($spec['capture']['pattern'] ?? null) && is_string($spec['capture']['redact'] ?? null)
+	&& is_string($spec['capture']['file'] ?? null) ? $spec['capture'] : null;
+/**
+ * output.log: appended as it comes; with a credential to capture, rewritten as plain text (the
+ * same text the credential is found in) without anything like a credential, a part of one too.
+ */
 $flush = function (bool $all) use (&$raw, $capture, $dir): void {
 	if ($capture === null) {
 		return;
 	}
+	$text = TerminalText::plain($raw);
 	// The last word is held back until more comes: a credential still being printed is not saved half.
-	$text = $all ? $raw : (string)preg_replace('/[^\s\x1b]+$/', '', $raw);
-	$text = (string)@preg_replace($capture['pattern'], '[credential]', $text);
+	$text = $all ? $text : (string)preg_replace('/\S+$/', '', $text);
+	$text = (string)@preg_replace($capture['redact'], '[credential]', $text);
 	$tmp = $dir . '/output.log.' . getmypid();
 	if (@file_put_contents($tmp, $text) !== false) {
 		@rename($tmp, $dir . '/output.log');
@@ -163,9 +168,16 @@ $take = function (string $chunk) use (&$written, &$raw, &$answers, &$captured, $
 	if ($capture !== null && !$captured && @preg_match($capture['pattern'], $screen, $m, PREG_OFFSET_CAPTURE) === 1
 		&& $m[0][1] + strlen($m[0][0]) < strlen($screen) && isset($m[1])) {
 		$file = $home . '/' . $capture['file'];
-		$tmp = $file . '.' . getmypid();
-		if (!is_link($file) && @file_put_contents($tmp, $m[1][0]) !== false && @rename($tmp, $file)) {
-			$captured = true;
+		$tmp = $file . '.' . bin2hex(random_bytes(8));
+		$out = is_link($file) ? false : @fopen($tmp, 'x');
+		if ($out !== false) {
+			$whole = @fwrite($out, $m[1][0]) === strlen($m[1][0]);
+			fclose($out);
+			if ($whole && @rename($tmp, $file)) {
+				$captured = true;
+			} else {
+				@unlink($tmp);
+			}
 		}
 	}
 };

@@ -12,7 +12,8 @@ declare(strict_types=1);
  * in (c to copy)" with the URL, and "Paste code here if prompted" over a boxed text field. The
  * code "good-code" prints the token (as the real one does after a good code) and ends; another
  * code is refused and asked for again. It logs its arguments and its environment's names to
- * $HOME/../fake-login.log, and the token it printed under "token".
+ * $HOME/../fake-login.log, and the token it printed (in bold, an escape sequence right before
+ * it, as a terminal program may) under "token".
  */
 
 $home = (string)getenv('HOME');
@@ -43,6 +44,6 @@ while (true) {
 }
 $token = 'sk-ant-oat01-' . substr(str_repeat(hash('sha256', (string)getmypid()), 3), 0, 95) . 'AA';
 $log(['token' => $token]);
-echo "\r\n \e[32m\u{2713} Long-lived authentication token created successfully!\e[39m\r\n\r\n Your OAuth token (valid for 1 year):\r\n\r\n " . $token . "\r\n\r\n";
+echo "\r\n \e[32m\u{2713} Long-lived authentication token created successfully!\e[39m\r\n\r\n Your OAuth token (valid for 1 year):\r\n\r\n \e[1m" . $token . "\e[22m\r\n\r\n";
 echo " Store this token securely. You won't be able to see it again.\r\n\r\n Use this token by setting: export CLAUDE_CODE_OAUTH_TOKEN=<token>\r\n";
 exit(0);

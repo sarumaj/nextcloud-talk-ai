@@ -53,7 +53,7 @@ class PersonalHomes implements PersonalCredentials {
 	 *
 	 * @var array<string, array{kind: string, provider: string, signIn: string, login: list<string>, pty: bool, input: bool,
 	 *     dirs: list<string>, url: string, code: ?string, prompt: ?string, account: ?string,
-	 *     answers: list<array{screen: string, keys: string}>, capture: ?array{pattern: string, file: string},
+	 *     answers: list<array{screen: string, keys: string}>, capture: ?array{pattern: string, redact: string, file: string},
 	 *     key: ?array{pattern: string, file: string, line: string}, env: array<string, string>}>
 	 */
 	public const ENGINES = [
@@ -97,7 +97,7 @@ class PersonalHomes implements PersonalCredentials {
 			'prompt' => '/Paste code here/i',
 			'account' => null,
 			'answers' => [],
-			'capture' => ['pattern' => '/\b(sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,})/', 'file' => ClaudeCli::TOKEN_FILE],
+			'capture' => ['pattern' => '/(sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,})/', 'redact' => '/sk-ant-[A-Za-z0-9_-]*/', 'file' => ClaudeCli::TOKEN_FILE],
 			'key' => null,
 			'env' => ['DISABLE_AUTOUPDATER' => '1', 'TERM' => 'xterm', 'NO_COLOR' => '1'],
 		],
@@ -410,11 +410,11 @@ class PersonalHomes implements PersonalCredentials {
 	}
 
 	/** Writes a file 0600 by renaming a temporary one over it (never through a link). */
-	private static function writeFile(string $path, string $content): void {
-		$tmp = $path . '.' . bin2hex(random_bytes(4));
+	private static function writeFile(string $path, #[\SensitiveParameter] string $content): void {
+		$tmp = $path . '.' . bin2hex(random_bytes(8));
 		$old = umask(0077);
 		try {
-			if (@file_put_contents($tmp, $content) === false || !@rename($tmp, $path)) {
+			if (@file_put_contents($tmp, $content) !== strlen($content) || !@rename($tmp, $path)) {
 				@unlink($tmp);
 				throw new \RuntimeException('cannot write ' . basename($path));
 			}

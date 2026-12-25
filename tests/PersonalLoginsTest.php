@@ -354,11 +354,15 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertSame($lines[1]['url'], $waiting['url']);
 		$this->assertTrue($waiting['input']);
 		$logins->submit('anna', 'claude-cli', 'good-code');
-		$output = '';
-		$done = $this->until('anna', function (array $s) use ($person, &$output): bool {
-			$output .= (string)@file_get_contents($person . '/login/output.log');
-			return $s['state'] === 'signed-in';
-		}, 'claude-cli');
+		// The runner's last word, before a status read takes the attempt away.
+		$deadline = microtime(true) + 10;
+		while (microtime(true) < $deadline && (json_decode((string)@file_get_contents($person . '/login/state.json'), true)['state'] ?? '') !== 'signed-in') {
+			usleep(100000);
+		}
+		$output = (string)file_get_contents($person . '/login/output.log');
+		$this->assertStringContainsString('Your OAuth token (valid for 1 year)', $output);
+		$this->assertStringContainsString('[credential]', $output);
+		$done = $this->until('anna', fn (array $s) => $s['state'] === 'signed-in', 'claude-cli');
 		$this->assertSame('signed-in', $done['state']);
 		$token = (string)json_decode((string)file($person . '/fake-login.log')[2], true)['token'];
 		$home = $person . '/claude-cli';
