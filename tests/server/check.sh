@@ -73,7 +73,13 @@ echo "OK: occ talk_ai:check reports the missing AI connection"
 
 # People's own sign-ins: the personal section appears once one is offered, the occ command lists them.
 "$OCC" config:app:set talk_ai personal_login_antigravity-cli --value yes >/dev/null
-SETTLE=1 expect 200 "${admin[@]}" "$NEXTCLOUD_URL/index.php/settings/user/talk_ai"
+# The page answers 200 before the web server sees the setting (APCu keeps app settings a few
+# seconds), so wait for the section itself, not for the status.
+for ((try = 1; try <= 15; try++)); do
+  expect 200 "${admin[@]}" "$NEXTCLOUD_URL/index.php/settings/user/talk_ai" >/dev/null
+  grep -qF 'id="talk-ai-personal"' "$body" && break
+  ((try < 15)) && sleep 2
+done
 contains 'id="talk-ai-personal"'
 contains 'apps/talk_ai/js/personal.js'
 "$OCC" talk_ai:personal-login | grep -q '^antigravity-cli: personal sign-ins offered' \
