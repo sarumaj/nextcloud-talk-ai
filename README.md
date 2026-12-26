@@ -10,8 +10,9 @@ documents, slides, spreadsheets and flash cards, does maths and cites sources.
 - **Takes calls:** alone with the bot in a conversation, call it and talk; it hears you
   (Whisper on the server), answers briefly and speaks the answer, through Talk's
   high-performance backend. A soft tone says it heard you, quiet ticks that it is still working.
-  A cough or "mhm" only pauses it; a question stops it. With several bots, one takes the
-  call: the main bot, or the one a moderator chose with `/call <name>`.
+  A cough or "mhm" only pauses it; a question stops it. With several bots, the one you name
+  answers ("Gemini, …"), else the call's default: the main bot, or the one a moderator chose
+  with `/call <name>`. One speaks at a time.
 - **Reads what you share:** Word, Excel (every sheet), PowerPoint (with speaker notes),
   OpenDocument, old `.doc`/`.xls`/`.ppt`, PDF, Markdown, CSV and text, and images. Text in photos
   and scanned PDFs is read with OCR. It also finds your files by name, reads web pages, and

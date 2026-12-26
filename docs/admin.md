@@ -160,9 +160,10 @@ occ talk_ai:bot gemini --remove                                    # from Talk a
 
 In a conversation with several of them, people name the one they mean (`@Gemini …`), or reply
 to its message; a question without a name, where no one else is in the conversation, gets one
-answer, from whichever bot takes it first. A call is taken by one bot, the conversation's call
-bot: the bot when it is enabled there, else the first enabled further bot (by id), leaving out
-one that does not answer the caller (its people and groups). A moderator chooses another with
+answer, from whichever bot takes it first. In a call, the bot named at the start of an utterance
+answers it ("Gemini, …", see "Calls"); the rest goes to the conversation's call bot, the
+default: the bot when it is enabled there, else the first enabled further bot (by id), leaving
+out one that does not answer the caller (its people and groups). A moderator chooses another with
 `/call <name>` in the chat (`/call default` goes back; `/call` alone says which one it is),
 kept in the app config as `call_bot_<SHA-1 of the token>`. After a mention ("@Gemini /call", in a
 group) it is a command only when the mention names one of the app's bots there; that bot
@@ -355,6 +356,24 @@ One of the app's bots takes the call, the conversation's call bot (see "More tha
 its name greets, its engine answers. When they start the call, AI in Talk
 (`Service\Calls`) asks the External App talk_ai_voice to join; it takes part as a voice:
 
+- **Several bots:** the other bots enabled in the conversation that answer the caller (their people
+  and groups) and are ready go along; no other bot can be addressed. An utterance that begins with a
+  bot's name is asked to that bot, everything else to the call bot. The name may follow "Hey", "Hi",
+  "Hallo", "Hej", "Okay", "Cześć" and the like; case and accents do not count, nor spaces in it
+  ("Chat GPT" for ChatGPT). A further bot also answers to its id and, when its name has several
+  words, to the first (of three letters or more) when no other bot's name has it; a name is up to
+  three words, apart by spaces or hyphens. Whisper mishears names, so a near one counts too when a
+  comma, a period, "!", "?", ":", ";" or the end follows it: one letter off for names of four or
+  five letters, two from six ("Jemini,", "Dżemini,", "Klaud,"); names of three letters or fewer only
+  as they are. The closest name wins, then the longest ("Gemini Pro" over "Gemini"), then the call
+  bot and the order above. The name is left out of the question when such a mark or the greeting
+  sets it apart ("Gemini, wie spät ist es?" asks "wie spät ist es?"); otherwise ("Gemini ist ein
+  Sternbild?") and when it is all that was said, the question is what was said. Utterances asked
+  together (said while an answer was coming) go to the first bot named among them. Each bot
+  remembers its own part of the call. The bots are those of the call's start: one enabled or
+  disabled meanwhile counts from the next call. With one bot, nothing of this: it is asked what was
+  said, as before. The answers come one after the other in the call's one voice, never two at a
+  time; the log names the bot (`heard N characters (de) for Gemini`).
 - **In the call** through Talk's high-performance backend (the signaling server with Janus), as
   an *internal client*, as Talk's recording server does: it needs the backend's internal secret
   (the signaling server's `[clients] internalsecret`; in Nextcloud AIO's and the aio-talk

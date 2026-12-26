@@ -274,6 +274,23 @@ class AskTest(unittest.TestCase):
                                         "messages": [{"role": "user", "text": "Was ist die Hauptstadt?"}]}, "anna"))
         self.assertEqual(requests[1][1], "/ocs/v2.php/apps/talk_ai/api/v1/result/t1")
 
+    def test_each_addressed_bot_remembers_its_own_part(self):
+        bodies = []
+
+        def ocs(method, path, body=None, user=""):
+            bodies.append(body)
+            return {"id": "t"} if method == "POST" else {"state": "done", "text": "ok"}
+
+        ask = call.asker(ocs, "anna", "call-abc-1", poll=0)
+        ask("a")
+        ask("b", bot="gemini")
+        ask("c", bot="")
+        self.assertEqual([(b["bot"], b["conversation"]) for b in bodies if b],
+                         [("", "call-abc-1"), ("gemini", "call-abc-1@gemini"), ("", "call-abc-1")])
+        ask = call.asker(ocs, "anna", "call-abc-2", poll=0, bot="main")
+        ask("d", bot="")
+        self.assertEqual(bodies[-2]["conversation"], "call-abc-2@", "the main bot's apart from a bot with the id main")
+
     def test_busy_and_failures_are_said(self):
         def busy(method, path, body=None, user=""):
             raise urllib.error.HTTPError(path, 429, "Too Many Requests", {}, None)
@@ -288,6 +305,125 @@ class AskTest(unittest.TestCase):
         with self.assertRaises(call.AskError) as caught:
             call.asker(failing, "anna", "c", poll=0)("x")
         self.assertEqual(caught.exception.key, "failed")
+
+
+class AddressTest(unittest.TestCase):
+    """Which bot an utterance is for, in a call with several: its name at the start."""
+
+    BOTS = [{"id": "", "name": "Claude"}, {"id": "gemini", "name": "Gemini"}]
+
+    def test_the_name_at_the_start_picks_the_bot_and_leaves_the_question(self):
+        for text, expected in [
+            ("Gemini, wie spät ist es?", (1, "wie spät ist es?")),
+            ("Hey Gemini what time is it", (1, "what time is it")),
+            ("CLAUDE! Was ist los?", (0, "Was ist los?")),
+            ("Gémini: quelle heure est-il ?", (1, "quelle heure est-il ?")),
+            ("Wie spät ist es?", (None, "Wie spät ist es?")),
+            ("Was meint Gemini dazu?", (None, "Was meint Gemini dazu?")),
+        ]:
+            self.assertEqual(call.addressed(text, self.BOTS), expected, text)
+
+    def test_a_misheard_name_counts_only_when_set_apart(self):
+        self.assertEqual(call.addressed("Jemini, wie spät?", self.BOTS), (1, "wie spät?"))
+        self.assertEqual(call.addressed("Dżemini, która godzina?", self.BOTS), (1, "która godzina?"))
+        self.assertEqual(call.addressed("Klaud, hilf mir.", self.BOTS), (0, "hilf mir."))
+        self.assertEqual(call.addressed("Cloud storage is cheap?", self.BOTS), (None, "Cloud storage is cheap?"))
+        self.assertEqual(call.addressed("Max, hi", [{"id": "", "name": "Mia"}]), (None, "Max, hi"), "short names exactly")
+
+    def test_a_name_not_set_apart_or_alone_is_asked_as_said(self):
+        self.assertEqual(call.addressed("Gemini is a constellation?", self.BOTS), (1, "Gemini is a constellation?"))
+        self.assertEqual(call.addressed("Gemini?", self.BOTS), (1, "Gemini?"))
+        self.assertEqual(call.addressed("Gemini, -5 plus 2?", self.BOTS), (1, "-5 plus 2?"))
+
+    def test_ids_first_words_and_names_run_together(self):
+        bots = [{"id": "", "name": "Claude Main"}, {"id": "gpt", "name": "ChatGPT"}]
+        self.assertEqual(call.addressed("Claude Main, hallo", bots), (0, "hallo"))
+        self.assertEqual(call.addressed("Claude, hallo", bots), (0, "hallo"))
+        self.assertEqual(call.addressed("Chat GPT, hallo", bots), (1, "hallo"))
+        self.assertEqual(call.addressed("GPT, hallo", bots), (1, "hallo"))
+        shared = [{"id": "", "name": "Gemini"}, {"id": "pro", "name": "Gemini Pro"}]
+        self.assertEqual(call.addressed("Gemini, hallo", shared), (0, "hallo"), "a first word two bots share is the one of that name")
+        self.assertEqual(call.addressed("Gemini Pro, hallo", shared), (1, "hallo"))
+        self.assertEqual(call.addressed("Gemini, pro or con?", shared), (0, "pro or con?"), "not across a comma")
+
+
+class AddressedCallTest(unittest.TestCase):
+    """A call with two bots: who is asked, one answer after the other."""
+
+    def call_with(self, heard, ask):
+        texts = iter(heard)
+        bot = call.Call("abcdef12", {"secret": "s", "backend": "https://cloud.example", "language": "en", "bot": "Claude",
+                                     "bot_id": "", "bots": [{"id": "", "name": "Claude"}, {"id": "gemini", "name": "Gemini"},
+                                                            "junk", {"id": "x", "name": " "}]},
+                        ask, lambda pcm, language, detect=True: (next(texts), "en"), lambda text, language: text.encode(), lambda: {})
+        bot.speech = Recorder()
+        bot.log = lambda message: None
+        return bot
+
+    def test_the_addressed_bot_answers_else_the_call_bot(self):
+        asked = []
+
+        def ask(text, bot=None):
+            asked.append((bot, text))
+            return "Berlin."
+
+        bot = self.call_with(["Gemini, what is the capital of Germany?", "And of Poland?"], ask)
+        self.assertEqual([b["id"] for b in bot.bots], ["", "gemini"])
+        asyncio.run(bot.answer(b"\x00\x00" * 16000, time.monotonic()))
+        asyncio.run(bot.answer(b"\x00\x00" * 16000, time.monotonic()))
+        self.assertEqual(asked, [("gemini", "what is the capital of Germany?"), ("", "And of Poland?")])
+
+    def test_with_one_bot_the_question_is_what_was_said(self):
+        asked = []
+        bot = call.Call("abcdef12", {"secret": "s", "backend": "https://cloud.example", "bot": "Claude", "bot_id": ""},
+                        lambda text: asked.append(text) or "Fog.", lambda pcm, language, detect=True: ("Cloud, fog or mist?", "en"),
+                        lambda text, language: text.encode(), lambda: {})
+        bot.speech, bot.log = Recorder(), lambda message: None
+        asyncio.run(bot.answer(b"\x00\x00" * 16000, time.monotonic()))
+        self.assertEqual(asked, ["Cloud, fog or mist?"])
+
+    def test_utterances_together_go_to_the_first_bot_named(self):
+        asked = []
+        bot = self.call_with(["What is the capital of Germany?", "Gemini, and of Poland?", "Claude, and France?"],
+                             lambda text, bot=None: asked.append((bot, text)) or "Berlin.")
+
+        async def answer():
+            for _ in range(2):
+                await bot.utterances.put((b"\x00\x00" * 16000, time.monotonic(), {}))
+            return await bot.answer(b"\x00\x00" * 16000, time.monotonic())
+
+        asyncio.run(answer())
+        self.assertEqual(asked, [("gemini", "What is the capital of Germany? and of Poland? Claude, and France?")])
+
+    def test_one_answer_at_a_time(self):
+        running, most, said = [0], [0], []
+        lock = threading.Lock()
+
+        def ask(text, bot=None):
+            with lock:
+                running[0] += 1
+                most[0] = max(most[0], running[0])
+            time.sleep(0.05)
+            with lock:
+                running[0] -= 1
+            return "%s: Berlin." % (bot or "claude")
+
+        bot = self.call_with(["Gemini, the capital?", "Claude, the capital?"], ask)
+
+        async def two():
+            thinking = asyncio.ensure_future(bot.think())
+            await bot.utterances.put((b"\x00\x00" * 16000, time.monotonic(), {}))
+            while not bot.speech.said:
+                await asyncio.sleep(0.01)
+            await bot.utterances.put((b"\x00\x00" * 16000, time.monotonic(), {}))
+            while len([p for p in bot.speech.said if b"Berlin" in p]) < 2:
+                await asyncio.sleep(0.01)
+            thinking.cancel()
+            said.extend(p.decode() for p in bot.speech.said if b"Berlin" in p)
+
+        asyncio.run(asyncio.wait_for(two(), 5))
+        self.assertEqual(said, ["gemini: Berlin.", "claude: Berlin."])
+        self.assertEqual(most[0], 1)
 
 
 class Recorder(call.Speech):

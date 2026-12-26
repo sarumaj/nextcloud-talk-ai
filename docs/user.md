@@ -59,11 +59,14 @@ lists what it can do here.
   it leaves by itself after the administrator's limit (30 minutes by default). Where the
   administrator has not set it up, the call rings unanswered as before. What you say goes to
   the AI as your questions do.
-- **Which bot takes a call**: one bot answers a call. With several of the app's bots in the
-  conversation it is the main bot, or the first further bot when the main bot is not there,
-  leaving out a bot that does not answer you. `/call` says which one it is; a moderator
-  changes it with `/call Gemini` (the bot's name) and goes back with `/call default`. In a
-  group, "@Gemini /call" asks that bot; a mention of a person before "/call" is no command.
+- **Which bot answers in a call**: with several of the app's bots in the conversation, begin
+  with a bot's name and that one answers: "Gemini, wie wird das Wetter?" ("Hey Gemini, …"
+  too). Everything else goes to the call's default bot, which also greets you: the main bot,
+  or the first further bot when the main bot is not there, leaving out a bot that does not
+  answer you. Only one of them speaks at a time. `/call` says which one is the default; a
+  moderator changes it with `/call Gemini` (the bot's name) and goes back with
+  `/call default`. In a group, "@Gemini /call" asks that bot; a mention of a person before
+  "/call" is no command.
 - **Shortcuts**: `/zusammenfassen` (summary), `/todo`, `/termin …`, `/protokoll`.
 - **A new chat**: "new chat" (or `/new`) and it forgets what was said before, also its
   summary; the messages stay in the chat. In a group, only its moderators can.

@@ -234,7 +234,9 @@ class CallsTest extends TestCase {
 		$this->assertSame(['claude', 'Claude', 'room1', 'ewa', 'de', 's3cret', 'https://cloud.example'],
 			[$params['bot_id'], $params['bot'], $params['token'], $params['user'], $params['language'], $params['secret'], $params['backend']],
 			'the first enabled further bot (by id), with its name');
-		$this->assertSame(['claude'], $this->checkedAs, 'its readiness checked as that bot');
+		$this->assertSame(['claude', 'gemini'], $this->checkedAs, 'its readiness checked as that bot, then the other\'s');
+		$this->assertSame([['id' => 'claude', 'name' => 'Claude'], ['id' => 'gemini', 'name' => 'Gemini']], $params['bots'],
+			'the other enabled bot can be addressed by name, the call bot first');
 		$this->assertSame('', Bots::current(), 'the request is the main bot\'s again');
 	}
 
@@ -247,6 +249,14 @@ class CallsTest extends TestCase {
 		(new Bots($this->memoryConfig()))->use('');
 		$this->start($calls);
 		$this->assertSame(['gemini', 'Gemini'], [$this->requests[1][1]['bot_id'], $this->requests[1][1]['bot']]);
+	}
+
+	public function testOnlyEnabledBotsThatAnswerThePersonCanBeAddressed(): void {
+		$this->start($this->service(['', 'claude'], false, ['gemini' => [], 'claude' => ['users' => ['jan']]]));
+		$this->assertSame([['id' => '', 'name' => 'Claude Main']], $this->requests[0][1]['bots'],
+			'Claude answers only Jan, Gemini is not enabled here');
+		$this->assertSame(['', 'gemini', 'claude'], Calls::addressable(['', 'gemini', 'claude'], '', fn () => true));
+		$this->assertSame(['gemini', ''], Calls::addressable(['', 'gemini', 'claude'], 'gemini', fn (string $id) => $id !== 'claude'));
 	}
 
 	public function testNoBotOfTheAppHereOrNoneForThePersonMeansNoJoin(): void {
