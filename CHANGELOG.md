@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 1.7.1 - 2026-12-26
+
 ### Fixed
 
 - **stop:** the emergency stop for everyone (`occ talk_ai:stop all`, "The bot answers" off) wrote the app
