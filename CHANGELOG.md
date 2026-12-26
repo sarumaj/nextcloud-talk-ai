@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 1.8.0 - 2026-12-26
+
 ### Added
 
 - **calls:** in a conversation with several of the app's bots, the bot named at the start of what
