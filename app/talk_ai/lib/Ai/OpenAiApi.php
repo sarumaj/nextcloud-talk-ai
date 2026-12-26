@@ -56,7 +56,7 @@ class OpenAiApi {
 
 	/** Whether the bot's emergency stop for everyone is on (occ talk_ai:stop all): the API answers 503 meanwhile. */
 	public function stopped(): bool {
-		return $this->appConfig->getValueString(Engines::APP, 'enabled', 'yes') === 'no';
+		return $this->appConfig->getValueString(Engines::APP, 'bot_enabled', 'yes') === 'no';
 	}
 
 	/** @return list<string> the model ids there are now */

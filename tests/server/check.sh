@@ -20,7 +20,7 @@ trap 'rm -f "$body"' EXIT
 # SETTLE=1 it asks again for up to 30 seconds: the web server keeps an app setting that
 # occ just changed in its cache (APCu) for a few seconds.
 expect() {
-  local want="$1" got tries=1
+  local want="$1" got tries=1 try
   shift
   [[ ${SETTLE:-0} == 1 ]] && tries=15
   for ((try = 1; try <= tries; try++)); do

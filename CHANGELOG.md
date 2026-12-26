@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- **stop:** the emergency stop for everyone (`occ talk_ai:stop all`, "The bot answers" off) wrote the app
+  config `enabled`, which is Nextcloud's own switch for the app: it disabled the whole app, its
+  admin page, API and occ commands too, so `occ talk_ai:start all` could not undo it. The bot's
+  switch is now `bot_enabled`. A server stopped that way needs `occ app:enable talk_ai` once.
+
 ## 1.7.0 - 2026-12-25
 
 ### Added
