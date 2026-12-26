@@ -122,7 +122,7 @@ class ApiKeysPageTest extends TestCase {
 		$this->assertFalse($this->controller()->index()->getData()['enabled']);
 		$this->assertTrue($this->controller()->enable(true)->getData()['enabled']);
 		$this->assertSame('yes', $this->values[OpenAiApi::ENABLED]);
-		$this->values['enabled'] = 'no';
+		$this->values['bot_enabled'] = 'no';
 		$this->assertTrue($this->controller()->index()->getData()['stopped']);
 		$this->assertFalse($this->controller()->enable(false)->getData()['enabled']);
 		$this->assertSame('no', $this->values[OpenAiApi::ENABLED]);

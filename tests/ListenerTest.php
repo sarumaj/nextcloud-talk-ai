@@ -243,11 +243,11 @@ class ListenerTest extends TestCase {
 
 	public function testTheEmergencyStopAnswersWithANote(): void {
 		$this->people = 1;
-		$this->config['enabled'] = 'no';
+		$this->config['bot_enabled'] = 'no';
 		$this->listener()->handle($event = new FakeBotEvent(self::message('hello')));
 		$this->assertSame([], $this->dispatched);
 		$this->assertStringContainsString('switched off', $event->answers[0]);
-		$this->config['enabled'] = 'yes';
+		$this->config['bot_enabled'] = 'yes';
 		$this->config['rooms_off'] = '["room1"]';
 		$this->listener()->handle($event = new FakeBotEvent(self::message('hello')));
 		$this->assertStringContainsString('in this conversation', $event->answers[0]);

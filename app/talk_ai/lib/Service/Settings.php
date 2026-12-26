@@ -16,7 +16,7 @@ use OCP\IAppConfig;
 class Settings {
 	/** key => [section, type, default, min, max, label, help] */
 	public const FIELDS = [
-		'enabled' => ['general', 'bool', 'yes', null, null, 'The bot answers', 'Off: it answers nobody (emergency stop); running document jobs are cancelled.'],
+		'bot_enabled' => ['general', 'bool', 'yes', null, null, 'The bot answers', 'Off: it answers nobody (emergency stop); running document jobs are cancelled.'],
 		'allow_guests' => ['general', 'bool', 'no', null, null, 'Answer guests and federated participants', 'They get chat answers only: no files, calendars or documents.'],
 		'show_steps' => ['general', 'bool', 'yes', null, null, 'Show the steps while answering', 'The status message of a slow answer lists what the bot does and why, a line per tool it uses; the answer then takes its place.'],
 		'voice_replies' => ['general', 'bool', 'yes', null, null, 'Answer voice messages by voice too', 'Beside the text answer, a voice message spoken by Nextcloud\'s text-to-speech (e.g. the External App "AI in Talk: voice"). Without a text-to-speech provider, text only.'],
@@ -102,7 +102,7 @@ class Settings {
 				$this->set('debug_until', (string)((int)$value > 0 ? time() + (int)$value * 3600 : 0));
 				continue;
 			}
-			if ($key === 'enabled' && $value === 'no') {
+			if ($key === 'bot_enabled' && $value === 'no') {
 				$this->switches->stop('all');
 				continue;
 			}

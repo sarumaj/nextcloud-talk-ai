@@ -23,7 +23,7 @@ class Switches {
 
 	/** Why the bot does not answer here ('' when it does): off, room, user. */
 	public function off(string $token, string $userId): string {
-		if ($this->appConfig->getValueString(Application::APP_ID, 'enabled', 'yes') === 'no') {
+		if ($this->appConfig->getValueString(Application::APP_ID, 'bot_enabled', 'yes') === 'no') {
 			return 'off';
 		}
 		if (in_array($token, $this->list('rooms_off'), true)) {
@@ -42,7 +42,7 @@ class Switches {
 	/** Stops the bot for everyone, a conversation or a person; running jobs there are cancelled. */
 	public function stop(string $scope, string $id = ''): int {
 		if ($scope === 'all') {
-			$this->appConfig->setValueString(Application::APP_ID, 'enabled', 'no');
+			$this->appConfig->setValueString(Application::APP_ID, 'bot_enabled', 'no');
 		} else {
 			$key = $scope === 'room' ? 'rooms_off' : 'users_off';
 			$this->appConfig->setValueString(Application::APP_ID, $key, json_encode(array_values(array_unique([...$this->list($key), $id]))));
@@ -60,7 +60,7 @@ class Switches {
 
 	public function start(string $scope, string $id = ''): void {
 		if ($scope === 'all') {
-			$this->appConfig->setValueString(Application::APP_ID, 'enabled', 'yes');
+			$this->appConfig->setValueString(Application::APP_ID, 'bot_enabled', 'yes');
 			return;
 		}
 		$key = $scope === 'room' ? 'rooms_off' : 'users_off';
