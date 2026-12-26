@@ -24,6 +24,10 @@ use Psr\Log\LoggerInterface;
  * One of the app's bots takes a call, the conversation's call bot: the one a moderator chose
  * with "/call <name>" (command()), else the main bot when it is enabled there, else the first
  * enabled further bot (by id, as Bots keeps them); a bot the person may not use is skipped.
+ * It greets and answers what is said to nobody in particular. The other bots enabled there that
+ * may answer the person go along (the join's "bots", the call bot first): an utterance that
+ * begins with one's name is asked to that one (call.py, addressed()). The External App says one
+ * answer at a time, so two bots never speak over each other.
  *
  * It takes part as an internal client of the signaling server (the backend's internal
  * secret, call_internal_secret): heard by every client, no tile of its own. Without the
@@ -99,6 +103,18 @@ class Calls {
 		return null;
 	}
 
+	/**
+	 * The bots a call can address: the call bot ($taker) first, then the other enabled ones
+	 * (in order) that may answer the person.
+	 *
+	 * @param list<string> $enabled
+	 * @param callable(string): bool $mayAnswer
+	 * @return list<string>
+	 */
+	public static function addressable(array $enabled, string $taker, callable $mayAnswer): array {
+		return [$taker, ...array_values(array_filter($enabled, fn (string $id) => $id !== $taker && $mayAnswer($id)))];
+	}
+
 	/** A call started ($room, $actor: Talk's Room and Participant): the External App asked to join. */
 	public function started(object $room, ?object $actor): void {
 		$token = (string)$room->getToken();
@@ -126,6 +142,14 @@ class Calls {
 				$this->logger->info('AI bot: not joining the call in ' . $token . ': ' . ($refused !== '' ? $refused : 'the External App ' . self::EXAPP . ' is not enabled'));
 				return;
 			}
+			$bots = [];
+			foreach (self::addressable($enabled, $id, function (string $other) use ($userId): bool {
+				$this->bots->use($other);
+				return $this->bots->mayUse($other, $userId) && $this->hub->refused($userId, self::SCENARIO) === '';
+			}) as $other) {
+				$bots[] = ['id' => $other, 'name' => $this->bot->nameOf($other)];
+			}
+			$this->bots->use($id);
 			$language = substr($this->l10n->getUserLanguage($this->users->get($userId)), 0, 2);
 			$error = $this->request('/call/join', [
 				'token' => $token,
@@ -134,6 +158,8 @@ class Calls {
 				'language' => in_array($language, Speech::LANGUAGES, true) ? $language : 'en',
 				'bot' => $this->bot->name(),
 				'bot_id' => $id,
+				// Those an utterance can address by name, the call bot first.
+				'bots' => $bots,
 				'secret' => $this->secret(),
 				// The signaling server knows Nextcloud by this address (its backend).
 				'backend' => rtrim($this->urls->getAbsoluteURL('/'), '/'),

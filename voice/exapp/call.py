@@ -374,6 +374,81 @@ BACKCHANNEL_PHRASES = ("ach so", "alles klar", "na ja", "no tak", "i see", "got 
 BACKCHANNEL_WORDS = 4
 
 
+# Words that may come before a bot's name at the start of an utterance ("Hey Gemini, …"),
+# accents left out (folded).
+ADDRESS_LEADS = {"hey", "hi", "hello", "hallo", "halo", "hej", "ej", "ok", "okay", "na", "servus", "moin", "czesc"}
+# What after a name makes a near match of it ("Jemini, …") an address; or the end.
+ADDRESS_MARKS = ",.!?:;"
+
+
+def folded(text):
+    """Lower case without accents ("Ł" as "l"), as a name sounds in any of the languages."""
+    text = unicodedata.normalize("NFKD", text.lower().replace("ł", "l"))
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
+def edits(a, b):
+    """The letters to insert, delete or change to make a into b (Levenshtein)."""
+    previous = list(range(len(b) + 1))
+    for i, letter in enumerate(a, 1):
+        current = [i]
+        for j, other in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (letter != other)))
+        previous = current
+    return previous[-1]
+
+
+def near(length):
+    """How many edits a heard name of this many letters may be off by: none up to 3, one up
+    to 5, else two ("Jemini", "Dżemini" for Gemini; "Klaud" for Claude)."""
+    return 0 if length <= 3 else 1 if length <= 5 else 2
+
+
+def addressed(text, bots):
+    """(index into bots of the bot the utterance begins with the name of, the question without
+    the name), or (None, text). bots: [{"id", "name"}]; a bot answers to its name, its id (a
+    further bot's) and, for a name of several words, its first word when no other bot's name
+    has it (of three letters or more). The name, up to three words, may follow one of ADDRESS_LEADS ("Hey Claude"); it is compared without
+    case and accents, its words run together ("Chat GPT" for "ChatGPT"). The same name
+    addresses; a near one (within near() edits) only when ADDRESS_MARKS or the end follow it
+    ("Jemini, wie spät ist es?", not "Cloud storage …" for Claude). The closest wins, then the
+    longest ("Gemini Pro" over "Gemini"), then the earlier bot. The name is left out of the question when a mark or a lead word sets
+    it apart ("Gemini, wie spät ist es?", "Hey Gemini what time is it"), else the bot is asked
+    what was said ("Gemini is a constellation?"); the name alone ("Gemini?") as it was said."""
+    def joined(name):
+        return "".join(words(folded(name)))
+
+    names, firsts = [], []  # (index, the name folded and run together)
+    for index, bot in enumerate(bots):
+        name = str(bot.get("name") or "")
+        names += [(index, joined(name)), (index, joined(str(bot.get("id") or "")))]
+        parts = words(folded(name))
+        if len(parts) > 1 and len(parts[0]) >= 3:
+            firsts.append((index, parts[0]))
+    taken = collections.Counter(n for _, n in names + firsts)
+    names = [(index, n) for index, n in names if n] + [(index, n) for index, n in firsts if taken[n] == 1]
+    found = list(re.finditer(r"[^\W_]+", text))
+    start = 1 if len(found) > 1 and folded(found[0].group()) in ADDRESS_LEADS else 0
+    best = None  # (edits, minus where the name ends, index, whether it is set apart)
+    for index, name in names:
+        for n in range(1, min(4, len(found) - start + 1)):
+            # The words of a name stand apart by spaces or a hyphen, never by a mark ("Gemini, pro …").
+            if n > 1 and text[found[start + n - 2].end():found[start + n - 1].start()].strip(" \t-"):
+                break
+            heard = "".join(folded(m.group()) for m in found[start:start + n])
+            end = found[start + n - 1].end()
+            after = text[end:].lstrip()
+            off = edits(heard, name)
+            if off and (off > near(len(name)) or (after and after[0] not in ADDRESS_MARKS)):
+                continue
+            key = (off, -end, index, bool(start) or not after or after[0] in ADDRESS_MARKS)
+            best = key if best is None or key[:3] < best[:3] else best
+    if best is None:
+        return None, text
+    rest = text[-best[1]:].lstrip(" \t" + ADDRESS_MARKS)
+    return best[2], rest if best[3] and rest.strip() else text
+
+
 def words(text):
     """The words of a text, lower case."""
     return re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).lower())
@@ -1146,7 +1221,8 @@ class Hearing:  # pylint: disable=too-many-instance-attributes
 class Call:  # pylint: disable=too-many-instance-attributes
     """The bot in one call. ask, transcribe and speak are the work outside the call:
 
-        ask(text) -> answer text (raises AskError with a SAYINGS key)
+        ask(text) -> answer text (raises AskError with a SAYINGS key); with several bots
+            ask(text, bot=id): the bot addressed
         transcribe(pcm16k, fallback language, detect=True) -> (text, language)
         speak(text, language) -> 48 kHz mono PCM
         settings() -> Talk's signaling settings for the person (server, STUN, TURN)
@@ -1162,6 +1238,12 @@ class Call:  # pylint: disable=too-many-instance-attributes
         self.language = params.get("language") if params.get("language") in LANGUAGES else "en"
         self.caller = params.get("name", "")
         self.bot = params.get("bot") or "AI"
+        # The bots an utterance can address by name ({"id", "name"}), the call bot first: it
+        # greets and answers what is said to nobody in particular.
+        self.bots = [{"id": str(b.get("id") or ""), "name": str(b.get("name") or "")} for b in params.get("bots") or []
+                     if isinstance(b, dict) and str(b.get("name") or "").strip()]
+        if not self.bots or self.bots[0]["id"] != str(params.get("bot_id") or ""):
+            self.bots.insert(0, {"id": str(params.get("bot_id") or ""), "name": self.bot})
         self.ask, self.transcribe, self.speak, self.settings = ask, transcribe, speak, settings
         self.connect = connect
         self.ws = None
@@ -1556,7 +1638,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         while not self.utterances.empty():
             more, more_ended, more_about = self.utterances.get_nowait()
             items.append((more, more_ended, more_about or {}))
-        texts, language = [], None
+        texts, language = [], None  # texts: (the bot it addresses or None, the question, as said)
         failed = 0
         for pcm, at, heard in items:
             try:
@@ -1588,9 +1670,11 @@ class Call:  # pylint: disable=too-many-instance-attributes
                 found = language_asked(text, found) or self.language  # too short to tell, unless it asks for one
             else:
                 found = language_requested(text) or found  # "Antworte bitte auf Englisch", said in German
-            texts.append(text)
+            texts.append((*(addressed(text, self.bots) if len(self.bots) > 1 else (None, text)), text))
             language = language or found
-        text = " ".join(texts).strip()
+        # One bot answers all of it: the first one addressed, else the call bot.
+        who = next((index for index, _, _ in texts if index is not None), 0)
+        text = " ".join(question if index == who else said for index, question, said in texts).strip()
         written = self.clock()
         if self.leaving:  # the goodbye is said: not asked
             return "", self.language, ""
@@ -1598,8 +1682,10 @@ class Call:  # pylint: disable=too-many-instance-attributes
             return (saying("failed", self.language) if failed else ""), self.language, ""
         language = language if language in LANGUAGES else self.language
         self.language = language
-        self.log("heard %d characters (%s)" % (len(text), language))
+        self.log("heard %d characters (%s)%s" % (len(text), language, " for %s" % self.bots[who]["name"] if len(self.bots) > 1 else ""))
         ask = functools.partial(self.ask, text, stop=self.closing) if getattr(self.ask, "stoppable", False) else functools.partial(self.ask, text)
+        if len(self.bots) > 1:
+            ask = functools.partial(ask, bot=self.bots[who]["id"])
         try:
             answer = spoken(await loop.run_in_executor(None, ask))
             if not sentences(answer):  # only emoji, "---", "…": nothing to say
@@ -1761,14 +1847,20 @@ def talk_settings(ocs, user, token):
 
 
 def asker(ocs, user, conversation, poll=0.5, timeout=ANSWER_TIMEOUT, bot=""):
-    """ask(text): the question through AI in Talk's OCS API as the person (scenario "call"),
-    to the bot that took the call (bot: '' the main bot, else a further bot's id), the answer
-    when its ticket is done."""
+    """ask(text, bot=None): the question through AI in Talk's OCS API as the person (scenario
+    "call"), to the bot that took the call (bot: '' the main bot, else a further bot's id) or
+    the one addressed (bot=), the answer when its ticket is done. Each bot remembers its own
+    part of the call (another bot's conversation is this one's, "@" and its id: "@" alone for
+    the main bot)."""
     import urllib.error  # pylint: disable=import-outside-toplevel
 
-    def ask(text, stop=None):
+    call_bot = bot
+
+    def ask(text, stop=None, bot=None):  # pylint: disable=redefined-outer-name
+        to = call_bot if bot is None else bot
+        remembered = conversation if to == call_bot else "%s@%s" % (conversation, to)
         try:
-            ticket = ocs("POST", "/ocs/v2.php/apps/talk_ai/api/v1/ask", {"scenario": "call", "conversation": conversation, "bot": bot,
+            ticket = ocs("POST", "/ocs/v2.php/apps/talk_ai/api/v1/ask", {"scenario": "call", "conversation": remembered, "bot": to,
                                                                          "messages": [{"role": "user", "text": text}]}, user=user)
         except urllib.error.HTTPError as e:
             raise AskError("busy" if e.code == 429 else "failed", "ask: HTTP %d" % e.code) from e

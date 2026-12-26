@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+### Added
+
+- **calls:** in a conversation with several of the app's bots, the bot named at the start of what
+  the caller says answers it ("Gemini, …", case and accents aside, a near miss of Whisper's when a
+  comma or the like, or nothing, follows the name); everything else goes to the call bot, the
+  default (the main bot, else the first further bot, or the one chosen with `/call`). Only bots
+  enabled in the conversation that answer the caller can be addressed; one answer at a time. Before,
+  the call bot answered everything, also what was said to another bot.
+
 ## 1.7.1 - 2026-12-26
 
 ### Fixed
