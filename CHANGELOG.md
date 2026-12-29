@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 1.8.1 - 2026-12-29
+
 ### Fixed
 
 - **personal sign-in:** Claude's sign-in stayed at "starting": Claude Code 2.1.358 places each word of
