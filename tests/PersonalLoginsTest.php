@@ -336,6 +336,14 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertSame('Hi link done', trim((string)preg_replace('/\s+/', ' ', str_replace('https://accounts.google.com/o/oauth2/auth?x=1', '', $text))));
 	}
 
+	public function testAMoveAlongTheLineReadsAsABlank(): void {
+		// Claude Code 2.1.358 places each word of a line by a move to its column, with no space between.
+		$text = \OCA\TalkAi\Ai\TerminalText::plain("\e[2GPaste\e[8Gcode\e[13Ghere\e[18Gif\e[21Gprompted\r\r\n\e[2G>\e[3C\e[1Adone");
+		$this->assertMatchesRegularExpression('/Paste code here if prompted/', $text);
+		$this->assertStringContainsString('> ', $text);
+		$this->assertStringNotContainsString("\e", $text);
+	}
+
 	/** Offers the engine with a fake CLI of tests/fixtures as its binary. */
 	private function offer(string $engine, string $fake): void {
 		$this->values['personal_login_' . $engine] = 'yes';
