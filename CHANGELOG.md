@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- **personal sign-in:** Claude's sign-in stayed at "starting": Claude Code 2.1.358 places each word of
+  its screen by a cursor move, with no space between, so "Paste code here" was never recognised. A
+  move along the line now reads as a blank.
+
 ## 1.8.0 - 2026-12-26
 
 ### Added

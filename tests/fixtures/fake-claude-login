@@ -7,9 +7,11 @@ declare(strict_types=1);
 
 /*
  * Claude Code's `claude setup-token` as the tests need it (PersonalLoginsTest), with the screens
- * the real one shows (recorded 2026-12-25, v2.1.329): a welcome banner, "This will guide you
- * through long-lived (1-year) auth token setup", "Browser didn't open? Use the URL below to sign
- * in (c to copy)" with the URL, and "Paste code here if prompted" over a boxed text field. The
+ * the real one shows (recorded 2026-12-25, v2.1.329; their form as of 2026-12-29, v2.1.358): a
+ * welcome banner, "This will guide you through long-lived (1-year) auth token setup", "Browser
+ * didn't open? Use the URL below to sign in (c to copy)" with the URL as a terminal hyperlink,
+ * "Paste code here if prompted" over a text field, and the terminal queries it sends. Each word
+ * of a line is placed by a move to its column, with no space between the words (v2.1.358). The
  * code "good-code" prints the token (as the real one does after a good code) and ends; another
  * code is refused and asked for again. It logs its arguments and its environment's names to
  * $HOME/../fake-login.log, and the token it printed (in bold, an escape sequence right before
@@ -23,14 +25,24 @@ if (array_slice($_SERVER['argv'], 1) !== ['setup-token']) {
 	fwrite(STDERR, "not setup-token\n");
 	exit(2);
 }
-$url = 'https://claude.com/cai/oauth/authorize?code=true&client_id=fake-client&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback'
-	. '&scope=user%3Ainference&code_challenge=abc&code_challenge_method=S256&state=' . getmypid();
+// Since v2.1.358 a short address on claude.ai (the long one before: claude.com/cai/oauth/authorize?code=true&client_id=…).
+$url = 'https://claude.ai/oauth/authorize?' . substr(hash('sha256', (string)getmypid()), 0, 44);
 $log(['url' => $url]);
-echo "\e[?25l\e[38;5;174m\u{2733} Welcome to Claude Code\e[39m\r\n\r\n";
-echo " This will guide you through long-lived (1-year) auth token setup for your Claude account. Claude subscription required.\r\n\r\n";
-echo " Browser didn't open? Use the URL below to sign in \e[2m(c to copy)\e[22m\r\n\r\n";
-echo " \e[4m" . $url . "\e[24m\r\n\r\n";
-echo " \u{256d}" . str_repeat("\u{2500}", 60) . "\u{256e}\r\n \u{2502} Paste code here if prompted > " . str_repeat(' ', 28) . "\u{2502}\r\n \u{2570}" . str_repeat("\u{2500}", 60) . "\u{256f}\r\n";
+// A line as v2.1.358 prints it: each word moved to its column (CSI n G), no space between them.
+$row = function (string $text): string {
+	$out = '';
+	$column = 2;
+	foreach (explode(' ', $text) as $word) {
+		$out .= "\e[{$column}G" . $word;
+		$column += mb_strlen($word) + 1;
+	}
+	return $out . "\r\r\n";
+};
+echo "\e[?25l\e[38;5;174m\u{2733}\e[4GWelcome\e[12Gto\e[15GClaude\e[22GCode\e[39m\r\r\n\r\r\n";
+echo $row('This will guide you through long-lived (1-year) auth token setup for your Claude account. Claude subscription required.') . "\r\r\n";
+echo "\e]11;?\x07" . $row("Browser didn't open? Use the URL below to sign in (c to copy)") . "\r\r\n";
+echo "\e[2G\e]8;id=fake1;" . $url . "\x07" . $url . "\e]8;;\x07\r\r\n\r\r\n";
+echo $row('Paste code here if prompted') . "\e[2G>\e[4G\e[7m \e[27m\r\r\n\e[3C\e[1A\e[>0q\e[?u\e]7501;?\x07\e[c";
 while (true) {
 	$line = fgets(STDIN);
 	if ($line === false) {
@@ -40,7 +52,7 @@ while (true) {
 	if ($line === 'good-code' || str_contains($line, 'good-code')) {
 		break;
 	}
-	echo "\r\n OAuth error: Invalid code. Please make sure the full code was copied\r\n Paste code here if prompted > ";
+	echo "\r\r\n" . $row('OAuth error: Invalid code. Please make sure the full code was copied') . $row('Paste code here if prompted');
 }
 $token = 'sk-ant-oat01-' . substr(str_repeat(hash('sha256', (string)getmypid()), 3), 0, 95) . 'AA';
 $log(['token' => $token]);
