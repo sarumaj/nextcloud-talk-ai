@@ -27,6 +27,18 @@
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "regex:^(?<major>\\d{8})_(?<minor>\\d{6})$"
+    },
+    {
+      "description": "The shared actions of dawid/ci-actions (.forgejo/workflows, uses: https://git.ciepiela.org/dawid/ci-actions/<action>@<commit> # main): pinned to a commit, since the release action gets the signing key and the app store's token; the github-actions manager skips uses on another host, so this follows the branch in the comment and moves the commit to its newest one (a digest update)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.forgejo/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "uses: https://git\\.ciepiela\\.org/(?<depName>dawid/ci-actions)/[\\w.-]+@(?<currentDigest>[a-f0-9]{40}) # (?<currentValue>[\\w./-]+)"
+      ],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://git.ciepiela.org/{{{depName}}}.git"
     }
   ]
 }

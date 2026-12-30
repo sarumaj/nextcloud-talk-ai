@@ -20,6 +20,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Ask the registry mirror bot
-        uses: https://git.ciepiela.org/dawid/ci-actions/registry-mirror@main
+        uses: https://git.ciepiela.org/dawid/ci-actions/registry-mirror@916646681e1ef1aa2e14fe7395a40963631ae35d # main
         with:
           token: ${{ secrets.REGISTRY_MIRROR_DISPATCH_TOKEN }}
