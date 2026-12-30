@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+## 1.8.2 - 2026-12-30
+
+### Fixed
+
+- **login:** hand Claude's sign-in code in apart from its Enter and press Enter on a refused code
+
 ## 1.8.1 - 2026-12-29
 
 ### Fixed
