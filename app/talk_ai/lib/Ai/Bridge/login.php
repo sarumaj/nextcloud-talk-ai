@@ -37,6 +37,8 @@ require_once dirname(__DIR__) . '/TerminalText.php';
 
 const OUTPUT = 262144;
 const GRACE = 2.0;
+/** Microseconds between a code and its Enter on a terminal: long enough not to read as one paste. */
+const ENTER_AFTER = 300000;
 
 // What it writes is the person's alone.
 umask(0077);
@@ -183,6 +185,8 @@ $take = function (string $chunk) use (&$written, &$raw, &$answers, &$captured, $
 };
 $seen = null;
 $beat = 0.0;
+$retry = is_string($spec['retry'] ?? null) ? $spec['retry'] : null;
+$retryFrom = null;
 $signIn = $home . '/' . (string)($spec['signIn'] ?? '');
 while (true) {
 	$read = [$pipes[1]];
@@ -203,9 +207,23 @@ while (true) {
 		$line = (string)@file_get_contents($dir . '/input');
 		@unlink($dir . '/input');
 		if ((bool)($spec['input'] ?? false) && preg_match('/^[\x21-\x7e]{1,4096}$/', $line) === 1) {
-			// Enter on a terminal is a carriage return; the terminal turns it into a new line.
-			@fwrite($pipes[0], $line . ($pty ? "\r" : "\n"));
+			if ($pty) {
+				// Enter on a terminal is a carriage return. Sent with the code in one write, a terminal
+				// program takes it all for a paste (Claude Code's setup-token does), the Enter part of the
+				// pasted text, and the code is never handed in: the code first, the Enter on its own.
+				@fwrite($pipes[0], $line);
+				usleep(ENTER_AFTER);
+				@fwrite($pipes[0], "\r");
+			} else {
+				@fwrite($pipes[0], $line . "\n");
+			}
+			$retryFrom = strlen($raw);
 		}
+	}
+	// A code the CLI refused, where it waits for Enter to start again: pressed once per code handed in.
+	if ($retryFrom !== null && $retry !== null && @preg_match($retry, TerminalText::plain(substr($raw, $retryFrom))) === 1) {
+		@fwrite($pipes[0], $pty ? "\r" : "\n");
+		$retryFrom = null;
 	}
 	if (is_file($signIn) && !is_link($signIn)) {
 		$seen ??= microtime(true);

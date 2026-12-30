@@ -87,7 +87,7 @@ class PersonalLogins {
 			$def = PersonalHomes::ENGINES[$engine];
 			$env = ['HOME' => $home, 'PATH' => (string)($settings['path'] ?? '/usr/local/bin:/usr/bin:/bin'), 'LANG' => 'C.UTF-8'] + $def['env'];
 			file_put_contents($dir . '/spec.json', json_encode(['engine' => $engine, 'argv' => [$binary, ...$def['login']], 'env' => $env, 'home' => $home,
-				'signIn' => $def['signIn'], 'pty' => $def['pty'], 'input' => $def['input'], 'answers' => $def['answers'], 'capture' => $def['capture'],
+				'signIn' => $def['signIn'], 'pty' => $def['pty'], 'input' => $def['input'], 'answers' => $def['answers'], 'capture' => $def['capture'], 'retry' => $def['retry'],
 				'timeout' => self::TIMEOUT],
 				JSON_UNESCAPED_SLASHES));
 			$this->spawn($php, $dir);

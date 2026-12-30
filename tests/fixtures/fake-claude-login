@@ -13,7 +13,8 @@ declare(strict_types=1);
  * "Paste code here if prompted" over a text field, and the terminal queries it sends. Each word
  * of a line is placed by a move to its column, with no space between the words (v2.1.358). The
  * code "good-code" prints the token (as the real one does after a good code) and ends; another
- * code is refused and asked for again. It logs its arguments and its environment's names to
+ * code is refused until Enter, then the URL and the question come anew (v2.1.358). Text and Enter
+ * in one read are a paste, as in the real one: nothing is handed in. It logs its arguments and its environment's names to
  * $HOME/../fake-login.log, and the token it printed (in bold, an escape sequence right before
  * it, as a terminal program may) under "token".
  */
@@ -43,16 +44,44 @@ echo $row('This will guide you through long-lived (1-year) auth token setup for 
 echo "\e]11;?\x07" . $row("Browser didn't open? Use the URL below to sign in (c to copy)") . "\r\r\n";
 echo "\e[2G\e]8;id=fake1;" . $url . "\x07" . $url . "\e]8;;\x07\r\r\n\r\r\n";
 echo $row('Paste code here if prompted') . "\e[2G>\e[4G\e[7m \e[27m\r\r\n\e[3C\e[1A\e[>0q\e[?u\e]7501;?\x07\e[c";
+// Raw, as Claude Code reads its terminal: what comes in one read is typed or pasted as a whole. A
+// read with text and Enter together is a paste (its Enter is pasted text, nothing is handed in);
+// Enter alone hands in what the field holds. A refused code: "Press Enter to retry", then anew.
+system('stty raw -echo 2>/dev/null');
+$field = '';
+$refused = false;
 while (true) {
-	$line = fgets(STDIN);
-	if ($line === false) {
-		exit(1);
+	$read = fread(STDIN, 65536);
+	if ($read === false || $read === '') {
+		if (feof(STDIN)) {
+			exit(1);
+		}
+		continue;
 	}
-	$line = trim($line);
+	$log(['read' => strlen($read)]);
+	if ($refused) {
+		if (str_contains($read, "\r") || str_contains($read, "\n")) {
+			$refused = false;
+			echo "\r\r\n" . $row('Retrying sign-in…') . $row("Browser didn't open? Use the URL below to sign in (c to copy)") . "\r\r\n";
+			echo "\e[2G" . $url . "x\r\r\n\r\r\n" . $row('Paste code here if prompted');
+		}
+		continue;
+	}
+	if (trim($read, "\r\n") !== '' && strpbrk($read, "\r\n") !== false) {
+		$field .= str_replace(["\r", "\n"], '', $read);
+		continue;
+	}
+	if (trim($read, "\r\n") !== '') {
+		$field .= $read;
+		continue;
+	}
+	$line = trim($field);
+	$field = '';
 	if ($line === 'good-code' || str_contains($line, 'good-code')) {
 		break;
 	}
-	echo "\r\r\n" . $row('OAuth error: Invalid code. Please make sure the full code was copied') . $row('Paste code here if prompted');
+	$refused = true;
+	echo "\r\r\n" . $row("OAuth error: That code wasn't accepted. It may be incomplete, expired, already used, or from an earlier sign-in attempt. Sign in again to get a new code.") . $row('Press Enter to retry');
 }
 $token = 'sk-ant-oat01-' . substr(str_repeat(hash('sha256', (string)getmypid()), 3), 0, 95) . 'AA';
 $log(['token' => $token]);
