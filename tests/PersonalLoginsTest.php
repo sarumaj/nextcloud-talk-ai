@@ -351,6 +351,21 @@ class PersonalLoginsTest extends TestCase {
 			'home' => $this->shared, 'path' => '/usr/local/bin:/usr/bin:/bin']);
 	}
 
+	public function testAClaudeCodeIsHandedInAndARefusedOneAskedForAnew(): void {
+		// The fake reads its terminal raw, as Claude Code does: a code and its Enter in one write would
+		// be a paste and never handed in, so the attempt would stay "checking" for good.
+		$this->offer('claude-cli', 'fake-claude-login');
+		$logins = $this->logins();
+		$logins->start('anna', 'claude-cli');
+		$first = $this->until('anna', fn (array $s) => $s['state'] === 'waiting', 'claude-cli');
+		$this->assertSame('checking', $logins->submit('anna', 'claude-cli', 'wrong-code')['state']);
+		// Refused: the runner presses Enter for the retry, and the CLI asks anew with a new URL.
+		$again = $this->until('anna', fn (array $s) => $s['state'] === 'waiting' && $s['url'] !== $first['url'], 'claude-cli');
+		$this->assertNotSame($first['url'], $again['url']);
+		$logins->submit('anna', 'claude-cli', 'good-code');
+		$this->assertSame('signed-in', $this->until('anna', fn (array $s) => $s['state'] === 'signed-in', 'claude-cli')['state']);
+	}
+
 	public function testClaudesSetupTokenIsKeptInTheHomeAndNeverInTheOutput(): void {
 		$this->offer('claude-cli', 'fake-claude-login');
 		$logins = $this->logins();
@@ -372,7 +387,7 @@ class PersonalLoginsTest extends TestCase {
 		$this->assertStringContainsString('[credential]', $output);
 		$done = $this->until('anna', fn (array $s) => $s['state'] === 'signed-in', 'claude-cli');
 		$this->assertSame('signed-in', $done['state']);
-		$token = (string)json_decode((string)file($person . '/fake-login.log')[2], true)['token'];
+		$token = (string)(array_values(array_filter(array_map(fn (string $l) => json_decode($l, true), file($person . '/fake-login.log') ?: []), fn ($e) => isset($e['token'])))[0]['token'] ?? '');
 		$home = $person . '/claude-cli';
 		$this->assertSame($token, file_get_contents($home . '/' . \OCA\TalkAi\Ai\Engine\ClaudeCli::TOKEN_FILE));
 		$this->assertSame('0600', substr(sprintf('%o', fileperms($home . '/' . \OCA\TalkAi\Ai\Engine\ClaudeCli::TOKEN_FILE)), -4));

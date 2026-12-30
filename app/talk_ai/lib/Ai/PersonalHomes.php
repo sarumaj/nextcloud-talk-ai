@@ -43,7 +43,8 @@ class PersonalHomes implements PersonalCredentials {
 	 * (pty) and a code pasted back (input), the directories to make in the home first (dirs), the
 	 * URL to open (url, its host fixed: nothing else the CLI prints is shown as a link), a device
 	 * code to enter there (code), what it shows when it waits for a pasted code (prompt; null: none
-	 * to paste), the account it names (account), the keys the runner presses once when a screen
+	 * to paste), what it shows when it refused a code and waits for Enter to start again (retry: the
+	 * runner presses it), the account it names (account), the keys the runner presses once when a screen
 	 * shows (answers: a menu's choice), a credential it prints that the runner keeps in a file of
 	 * the home and takes out of what it saves of the screen (capture) and its environment besides
 	 * HOME, PATH and LANG (env). kind "key": the person pastes an API key (key: its pattern, the
@@ -52,7 +53,7 @@ class PersonalHomes implements PersonalCredentials {
 	 * were recorded on 2026-12-25 with each CLI in a throwaway home, nothing signed in.
 	 *
 	 * @var array<string, array{kind: string, provider: string, signIn: string, login: list<string>, pty: bool, input: bool,
-	 *     dirs: list<string>, url: string, code: ?string, prompt: ?string, account: ?string,
+	 *     dirs: list<string>, url: string, code: ?string, prompt: ?string, retry: ?string, account: ?string,
 	 *     answers: list<array{screen: string, keys: string}>, capture: ?array{pattern: string, redact: string, file: string},
 	 *     key: ?array{pattern: string, file: string, line: string}, env: array<string, string>}>
 	 */
@@ -73,6 +74,7 @@ class PersonalHomes implements PersonalCredentials {
 			'url' => '#https://accounts\.google\.com/o/oauth2/[^\s"\'<>\\\\\x1b\x07]+#',
 			'code' => null,
 			'prompt' => '/paste the authorization code/i',
+			'retry' => null,
 			'account' => '/signed in (?:as|to) ([^\s"\'<>@]+@[A-Za-z0-9.-]+)/i',
 			'answers' => [['screen' => '/Select login method:\s*>\s*1\.\s*Google OAuth/', 'keys' => "\r"]],
 			'capture' => null,
@@ -95,6 +97,9 @@ class PersonalHomes implements PersonalCredentials {
 			'url' => '#https://claude\.(?:com|ai)/[^\s"\'<>\\\\\x1b\x07]*oauth/authorize[^\s"\'<>\\\\\x1b\x07]+#',
 			'code' => null,
 			'prompt' => '/Paste code here/i',
+			// A refused code: "OAuth error: That code wasn't accepted … Press Enter to retry" (v2.1.358),
+			// after which it starts again with a new URL and asks anew; the runner presses Enter for it.
+			'retry' => '/Press\s*Enter\s*to\s*retry/i',
 			'account' => null,
 			'answers' => [],
 			'capture' => ['pattern' => '/(sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,})/', 'redact' => '/sk-ant-[A-Za-z0-9_-]*/', 'file' => ClaudeCli::TOKEN_FILE],
@@ -116,6 +121,7 @@ class PersonalHomes implements PersonalCredentials {
 			'url' => '#https://auth\.openai\.com/codex/device\b[^\s"\'<>\\\\\x1b\x07]*#',
 			'code' => '/one-time code.{0,80}?\s([A-Z0-9]{4,}-[A-Z0-9]{4,})\b/s',
 			'prompt' => null,
+			'retry' => null,
 			'account' => null,
 			'answers' => [],
 			'capture' => null,
@@ -136,6 +142,7 @@ class PersonalHomes implements PersonalCredentials {
 			'url' => '#^$#',
 			'code' => null,
 			'prompt' => null,
+			'retry' => null,
 			'account' => null,
 			'answers' => [],
 			'capture' => null,
