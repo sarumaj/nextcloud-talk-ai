@@ -86,7 +86,7 @@ jobs:
       # (dawid/ci-actions), also when tests failed; not when an earlier step failed.
       - name: Test report
         if: always() && steps.tests.outcome != 'skipped'
-        uses: https://git.ciepiela.org/dawid/ci-actions/test-report@916646681e1ef1aa2e14fe7395a40963631ae35d # main
+        uses: https://git.ciepiela.org/dawid/ci-actions/test-report@4869f03a10a729307c98de0391a25177eef06855 # main
         with:
           junit: /tmp/phpunit.xml
           name: CI / php (${{ matrix.ocp }})
@@ -112,13 +112,13 @@ jobs:
       # step passes and the commit's pending status regenerate-wait keeps Renovate from
       # merging it until the bot's commit comes. Anywhere else it fails as the check did.
       - name: Check the coding standard
-        uses: https://git.ciepiela.org/dawid/ci-actions/regenerate-wait@916646681e1ef1aa2e14fe7395a40963631ae35d # main
+        uses: https://git.ciepiela.org/dawid/ci-actions/regenerate-wait@4869f03a10a729307c98de0391a25177eef06855 # main
         with:
           run: composer cs:check
           paths: app/talk_ai tests
 
       - name: Check the PHP with Psalm
-        uses: https://git.ciepiela.org/dawid/ci-actions/regenerate-wait@916646681e1ef1aa2e14fe7395a40963631ae35d # main
+        uses: https://git.ciepiela.org/dawid/ci-actions/regenerate-wait@4869f03a10a729307c98de0391a25177eef06855 # main
         with:
           run: composer psalm
           paths: psalm-baseline.xml
@@ -150,7 +150,7 @@ jobs:
         run: *checkout
 
       - name: Check the app on Nextcloud ${{ matrix.nextcloud }}
-        uses: https://git.ciepiela.org/dawid/ci-actions/nextcloud-app-server@916646681e1ef1aa2e14fe7395a40963631ae35d # main
+        uses: https://git.ciepiela.org/dawid/ci-actions/nextcloud-app-server@4869f03a10a729307c98de0391a25177eef06855 # main
         with:
           app-id: talk_ai
           nextcloud: ${{ matrix.nextcloud }}

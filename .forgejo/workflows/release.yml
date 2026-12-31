@@ -54,7 +54,7 @@ jobs:
 
       # The app folder alone, named as the app, with the licence.
       - name: Release
-        uses: https://git.ciepiela.org/dawid/ci-actions/nextcloud-app-release@916646681e1ef1aa2e14fe7395a40963631ae35d # main
+        uses: https://git.ciepiela.org/dawid/ci-actions/nextcloud-app-release@4869f03a10a729307c98de0391a25177eef06855 # main
         with:
           app-id: talk_ai
           include: LICENSE
